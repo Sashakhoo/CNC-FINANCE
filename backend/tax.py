@@ -25,11 +25,14 @@ DRAWINGS = "Owner Withdrawal"
 # Owner's own money put into the business (e.g. to pay a cash salary).
 # Equity, not income: kept out of profit and shown in the capital account.
 CAPITAL_IN = "Capital Introduced"
+# Loan principal: a liability, never profit or loss. Interest is an expense.
+LOAN_CATEGORIES = set(storage.LOAN_CODES)
 SALES_CATEGORIES = {"Course Revenue", "Workshop Revenue", "Consulting Revenue"}
 SALES_RETURNS = {"Refund Given"}
 
 # Ledger expense category -> Form B profit & loss expense line.
 EXPENSE_LINES = [
+    ("Interest on loans", {"Loan Interest"}),
     ("Salaries and wages", {"Payroll", "Staff Salary", "Staff EPF"}),
     ("Rental / lease", {"Rental"}),
     ("Commissions", {"Referral Expense"}),
@@ -91,6 +94,8 @@ def form_b_worksheet(year: int, epf: float = 0, socso: float = 0, lifestyle: flo
         if cat == CAPITAL_IN:
             capital_in += amt if t["type"] == "in" else -amt
             continue
+        if cat in LOAN_CATEGORIES:
+            continue
         income = _is_income(cat, codes, t["type"])
         sign = 1 if (t["type"] == "in") == income else -1
         entry = net.setdefault(cat, {"income": income, "amount": 0.0})
@@ -125,7 +130,10 @@ def form_b_worksheet(year: int, epf: float = 0, socso: float = 0, lifestyle: flo
     creditors = sum(float(c["balance"]) for c in contacts if c["type"] == "creditor")
     fixed_assets = sum(float(a["cost"]) - float(a["dep"]) for a in storage.list_assets())
     total_assets = fixed_assets + debtors + cash
-    capital_cf = total_assets - creditors
+    # Loan still owed at year end: everything borrowed minus principal repaid.
+    loans = sum(float(t["amount"]) * (1 if t["type"] == "in" else -1)
+                for t in txs if t["category"] in LOAN_CATEGORIES and str(t["date"])[:4] <= ya)
+    capital_cf = total_assets - creditors - loans
     capital_bf = capital_cf - net_profit + drawings - capital_in
 
     capped = {k: min(max(0.0, v), RELIEF_CAPS[k]) for k, v in
@@ -145,7 +153,7 @@ def form_b_worksheet(year: int, epf: float = 0, socso: float = 0, lifestyle: flo
                     "total": total_reliefs},
         "tax": {**tax, "bands": band_rows(tax["chargeable"])},
         "balance_sheet": {"fixed_assets": fixed_assets, "debtors": debtors, "cash": cash,
-                          "total_assets": total_assets, "creditors": creditors,
+                          "total_assets": total_assets, "creditors": creditors, "loans": loans,
                           "capital_bf": capital_bf, "capital_in": capital_in, "net_profit": net_profit,
                           "drawings": drawings, "capital_cf": capital_cf},
     }

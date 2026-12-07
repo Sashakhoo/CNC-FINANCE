@@ -534,6 +534,8 @@
             <div class="line-row indent"><span>Accumulated Profit &amp; Loss (brought forward)</span><span class="amt" id="bs-equity-accum">RM 0</span></div>
             <div class="line-row indent"><span>(+) Current Period Net Profit / (Loss)</span><span class="amt" id="bs-equity-current">RM 0</span></div>
             <div class="line-row subtotal indent"><span>Total Equity</span><span class="amt" id="bs-total-equity">RM 0</span></div>
+            <div class="subgroup-label">Loans</div>
+            <div class="line-row indent"><span>Loans and borrowings</span><span class="amt" id="bs-loans">RM 0</span></div>
             <div class="subgroup-label">Current Liabilities</div>
             <div class="line-row indent"><span>Trade creditors</span><span class="amt" id="bs-creditors">RM 0</span></div>
             <div class="line-row subtotal indent"><span>Total Current Liabilities</span><span class="amt" id="bs-total-curliab">RM 0</span></div>
@@ -1032,8 +1034,11 @@ const knownExpenseCodes = {
   'Payroll':'6001','Rental':'6002','Bank Charges':'6003','Supplies':'6004',
   'Referral Expense':'6005','Marketing':'6006','Merchandise':'6007',
   'Courier/Postage':'6008','Owner Withdrawal':'6009','Refund Given':'6010',
-  'Payment Gateway':'6011','Printing':'6012','Other Expense':'6099'
+  'Payment Gateway':'6011','Printing':'6012','Loan Interest':'6013','Other Expense':'6099'
 };
+// Loan principal: liability account 2201, kept out of profit and tax.
+const LOAN_CODES = {'Loan Received':'2201', 'Loan Repayment':'2201'};
+const isLoanCategory = cat => cat in LOAN_CODES;
 const knownIncomeCodes = {
   'Course Revenue':'4001','Consulting Revenue':'4002','Referral Income':'4003',
   'Other Income':'4004','Refund':'4005','Workshop Revenue':'4006'
@@ -1041,6 +1046,7 @@ const knownIncomeCodes = {
 let nextExpenseCode = 6100, nextIncomeCode = 4100;
 let categoryCodeMap = {};
 function codeForCategory(cat, type){
+  if(LOAN_CODES[cat]) return LOAN_CODES[cat];
   if(categoryCodeMap[cat]) return categoryCodeMap[cat];
   let code;
   if(type==='out') code = knownExpenseCodes[cat] || String(nextExpenseCode++);
@@ -1057,6 +1063,7 @@ function categoryNets(){
   const side = {}, net = {};
   transactions.forEach(x => {
     const cat = x.category;
+    if(isLoanCategory(cat)) return;
     if(!(cat in side)){
       const code = categoryCodeMap[cat] || knownIncomeCodes[cat] || knownExpenseCodes[cat];
       side[cat] = code ? (String(code).startsWith('4') ? 'in' : 'out') : x.type;
@@ -1376,8 +1383,12 @@ function totals(){
   const totalDebtors = contacts.filter(c=>c.type==='debtor').reduce((s,c)=>s+Number(c.balance),0);
   const totalCreditors = contacts.filter(c=>c.type==='creditor').reduce((s,c)=>s+Number(c.balance),0);
   const totalNBV = assets.reduce((s,a)=>s+(Number(a.cost)-Number(a.dep)),0);
-  const netPL = totalIn - totalOut;
-  return {totalIn, totalOut, cashBalance, totalDebtors, totalCreditors, totalNBV, netPL};
+  // Loan principal still owed (borrowed minus repaid) — a liability, not P&L.
+  const loanBalance = transactions.filter(t=>isLoanCategory(t.category))
+    .reduce((s,t)=>s+(t.type==='in'?1:-1)*Number(t.amount),0);
+  const nets = categoryNets();
+  const netPL = nets.totalRev - nets.totalExp;
+  return {totalIn, totalOut, cashBalance, totalDebtors, totalCreditors, totalNBV, netPL, loanBalance};
 }
 
 async function addTransaction(e){
@@ -1402,7 +1413,8 @@ async function deleteTransaction(id){
 
 // Inline category editing in the ledger.
 function categoryOptions(type){
-  const base = Object.keys(type === 'in' ? knownIncomeCodes : knownExpenseCodes);
+  const base = Object.keys(type === 'in' ? knownIncomeCodes : knownExpenseCodes)
+    .concat(type === 'in' ? ['Loan Received'] : ['Loan Repayment']);
   const seen = new Set(transactions.filter(t=>t.type===type).map(t=>t.category));
   return [...new Set([...base, ...seen])].sort();
 }
@@ -1923,8 +1935,8 @@ function renderTax(){
   const yearTx = transactions.filter(x => String(x.date).startsWith(chosen));
   // Owner's own money put in (e.g. to pay a cash salary) is equity, not income.
   const capitalIn = yearTx.filter(x => x.category === 'Capital Introduced').reduce((s,x) => s + (x.type === 'in' ? 1 : -1) * Number(x.amount), 0);
-  const revenue = yearTx.filter(x => x.type === 'in' && x.category !== 'Capital Introduced').reduce((s,x) => s + Number(x.amount), 0);
-  const expenses = yearTx.filter(x => x.type === 'out' && x.category !== 'Capital Introduced').reduce((s,x) => s + Number(x.amount), 0);
+  const revenue = yearTx.filter(x => x.type === 'in' && x.category !== 'Capital Introduced' && !isLoanCategory(x.category)).reduce((s,x) => s + Number(x.amount), 0);
+  const expenses = yearTx.filter(x => x.type === 'out' && x.category !== 'Capital Introduced' && !isLoanCategory(x.category)).reduce((s,x) => s + Number(x.amount), 0);
   const drawings = yearTx.filter(x => x.type === 'out' && x.category === 'Owner Withdrawal').reduce((s,x) => s + Number(x.amount), 0);
   const adjusted = Math.max(0, revenue - expenses + drawings);
 
@@ -2172,7 +2184,7 @@ function render(){
   // whatever's left over as brought-forward accumulated profit, so the
   // breakdown mirrors the xlsm's Capital / Accumulated P&L / Last Profit
   // lines instead of collapsing them into one opaque number.
-  const equityPlug = totalAssets - t.totalCreditors;
+  const equityPlug = totalAssets - t.totalCreditors - t.loanBalance;
   const currentNetPL = t.netPL;
   const accumulatedPL = equityPlug - currentNetPL;
   document.getElementById('bs-equity-accum').textContent = fmt(accumulatedPL);
@@ -2182,7 +2194,8 @@ function render(){
   // Current liabilities
   document.getElementById('bs-creditors').textContent = fmt(t.totalCreditors);
   document.getElementById('bs-total-curliab').textContent = fmt(t.totalCreditors);
-  document.getElementById('bs-total-eq').textContent = fmt(t.totalCreditors + equityPlug);
+  document.getElementById('bs-loans').textContent = fmt(t.loanBalance);
+  document.getElementById('bs-total-eq').textContent = fmt(t.totalCreditors + t.loanBalance + equityPlug);
 
   document.getElementById('pl-in').textContent = fmt(nets.totalRev);
   document.getElementById('pl-expenses').innerHTML = Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>
@@ -2303,6 +2316,10 @@ function renderTrialBalance(t){
       line('2100', 'Trade Creditors (control account)', 0, t.totalCreditors);
     }
   });
+
+  if(Math.abs(t.loanBalance) >= 0.005){
+    group('Loans', line => line('2201', 'Loans and borrowings', 0, t.loanBalance));
+  }
 
   group('Income', line => {
     Object.entries(inCats).forEach(([cat,amt])=> line(codeForCategory(cat,'in'), cat, 0, amt));

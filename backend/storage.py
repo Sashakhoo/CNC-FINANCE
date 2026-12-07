@@ -28,7 +28,13 @@ KNOWN_INCOME_CODES = {
     "Other Income": "4004", "Refund": "4005", "Workshop Revenue": "4006",
 }
 
-CATEGORY_CHOICES = list(KNOWN_INCOME_CODES) + list(KNOWN_EXPENSE_CODES)
+# Loan principal moves money in and out of the bank but is neither income
+# nor expense: both categories post to the one liability account (2201).
+# Interest on the loan is a normal expense (Loan Interest, 6013).
+LOAN_CODES = {"Loan Received": "2201", "Loan Repayment": "2201"}
+KNOWN_EXPENSE_CODES["Loan Interest"] = "6013"
+
+CATEGORY_CHOICES = list(KNOWN_INCOME_CODES) + list(KNOWN_EXPENSE_CODES) + list(LOAN_CODES)
 
 
 @contextmanager
@@ -618,7 +624,9 @@ def category_code(category: str, tx_type: str) -> str:
         if row:
             return row["code"]
         known = KNOWN_INCOME_CODES if tx_type == "in" else KNOWN_EXPENSE_CODES
-        if category in known:
+        if category in LOAN_CODES:
+            code = LOAN_CODES[category]
+        elif category in known:
             code = known[category]
         else:
             seq_name = "income_code_seq" if tx_type == "in" else "expense_code_seq"

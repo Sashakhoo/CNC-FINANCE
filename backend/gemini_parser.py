@@ -55,6 +55,11 @@ Revenue classification (this business's income streams):
 - "Referral Income"    = a referral fee received from a partner.
 - "Refund"             = money coming back to us (bank / FPX / gateway refund).
 - "Other Income"       = income that fits none of the above.
+Loans (never income or expense):
+- "Loan Received"  = loan money paid INTO the account by a bank/lender/financier
+  (e.g. "TEKUN", "loan disbursement", "financing").
+- "Loan Repayment" = the principal part of a loan instalment paid OUT.
+- "Loan Interest"  = interest / profit charges / fees on a loan, paid OUT.
 When the memo names a course ("Vibe Coding", "Python") choose Course Revenue;
 when it says "AI for ..." or "workshop" choose Workshop Revenue.
 """
