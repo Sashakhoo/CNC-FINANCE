@@ -92,3 +92,11 @@ async def test_admin_can_change_roles_but_not_demote_self(client, finance, db):
 async def test_non_admin_cannot_list_users(client, finance):
     client.cookies.update(finance_session(finance, username="sam", role="admin"))
     assert (await client.get("/api/auth/users")).status_code == 403
+
+
+async def test_first_account_is_owner_for_avatar(client, finance):
+    client.cookies.update(finance_session(finance, username="natasya", role="director", token="tok-owner"))
+    assert (await client.get("/api/auth/me")).json()["is_owner"] is True
+    client.cookies.clear()
+    client.cookies.update(finance_session(finance, username="sam", role="admin", token="tok-sam"))
+    assert (await client.get("/api/auth/me")).json()["is_owner"] is False

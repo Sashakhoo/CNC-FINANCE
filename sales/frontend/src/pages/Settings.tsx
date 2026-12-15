@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { useMe } from '../hooks/useAuth';
+import { UserAvatar } from '../components/common/Avatar';
 import { qs, useCrmMutation } from '../hooks/useCrm';
 import { useUi } from '../store/useUi';
 import { ChartCard, PageHeader } from '../components/common/Card';
@@ -43,7 +44,7 @@ function General({ settings, admin }: { settings: SettingsMap; admin: boolean })
 
 function Team() {
   const me = useMe().data;
-  const users = useQuery({ queryKey: ['users'], queryFn: () => api<{ id: number; username: string; role: string; finance_role: string; last_login_at: string | null }[]>('/auth/users') });
+  const users = useQuery({ queryKey: ['users'], queryFn: () => api<{ id: number; username: string; role: string; finance_role: string; last_login_at: string | null; is_owner: boolean }[]>('/auth/users') });
   const setRole = useCrmMutation((b: { id: number; role: string }) => api(`/auth/users/${b.id}`, { method: 'PATCH', body: { role: b.role } }), { success: 'Role updated', onSuccess: () => users.refetch() });
   return (
     <ChartCard title="Team & roles" subtitle="Accounts and passwords live in Finance (Team screen). Roles here control what each person can do in Sales.">
@@ -51,7 +52,7 @@ function Team() {
         <table className="tbl w-full border-separate border-spacing-0">
           <thead><tr><th>User</th><th>Finance role</th><th>Sales role</th></tr></thead>
           <tbody>{(users.data ?? []).map((u) => (
-            <tr key={u.id}><td>{u.username}{u.id === me?.id && <span className="text-xs text-dim"> (you)</span>}</td><td className="text-mute">{u.finance_role}</td>
+            <tr key={u.id}><td><span className="inline-flex items-center gap-2.5"><UserAvatar name={u.username} owner={u.is_owner} size={28} />{u.username}{u.id === me?.id && <span className="text-xs text-dim"> (you)</span>}</span></td><td className="text-mute">{u.finance_role}</td>
               <td><select aria-label={`Role for ${u.username}`} className="h-9 rounded-full bg-s2 border border-line px-3 text-sm" value={u.role} disabled={u.id === me?.id}
                 onChange={(e) => setRole.mutate({ id: u.id, role: e.target.value })}>
                 {['ADMIN', 'SALES', 'VIEWER'].map((r) => <option key={r}>{r}</option>)}</select></td></tr>))}</tbody>

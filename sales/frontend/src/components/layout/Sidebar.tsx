@@ -80,7 +80,7 @@ export function Sidebar() {
         </nav>
         <div className="p-3 border-t border-line">
           <div className="flex items-center gap-3 p-2 rounded-2xl bg-s1 border border-line">
-            <UserAvatar name={me?.username ?? '?'} size={36} />
+            <UserAvatar name={me?.username ?? '?'} owner={me?.is_owner} size={36} />
             <div className="flex-1 min-w-0">
               <div className="text-sm font-medium truncate">{me?.username}</div>
               <div className="text-[11px] text-mute capitalize">{me?.role.toLowerCase()}</div>

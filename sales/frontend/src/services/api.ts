@@ -30,7 +30,7 @@ export const queryClient = new QueryClient({
   },
 });
 
-export interface Me { id: number; username: string; role: 'ADMIN' | 'SALES' | 'VIEWER'; finance_role: string; can_edit: boolean; finance_url: string }
+export interface Me { id: number; username: string; role: 'ADMIN' | 'SALES' | 'VIEWER'; finance_role: string; can_edit: boolean; finance_url: string; is_owner: boolean }
 
 /** Multipart upload (file + fields). */
 export async function apiForm<T = unknown>(path: string, form: FormData): Promise<T> {
