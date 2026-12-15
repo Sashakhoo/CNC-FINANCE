@@ -5,7 +5,8 @@ from datetime import datetime, timedelta, timezone
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import select, update
 
-from app.models import (AuditLog, Company, Contact, ContactEmail, CrawlPage, DuplicateCandidate, Suppression, User)
+from app.models import (AuditLog, Company, CompanyLocation, Contact, ContactEmail, CrawlPage, DuplicateCandidate, Note,
+                        Suppression, User)
 from app.models.base import PipelineStatus, Role
 from tests.conftest import finance_session
 
@@ -156,3 +157,26 @@ async def test_retention_preview_and_run(client, finance, db):
     assert r["dry_run"] is False
     assert not (await db.execute(select(CrawlPage))).scalars().all()
     assert (await db.get(Contact, c["id"])) is None
+
+
+async def test_company_only_rows_keep_phone_email_address_and_notes(client, finance, db):
+    await _login(client, finance)
+    data = (b"Company,Email,Phone,Address,City,State,Notes\n"
+            b"Kenyin Hardware Sdn Bhd,sales@kenyin.example.my,+6073349097,\"5, Jalan Riang 21\",Johor Bahru,Johor,Ask for: Sales lead\n"
+            b"No Email Sdn Bhd,,+6073349098,,,,\n")
+    r = (await _commit(client, data)).json()
+    assert (r["companies_created"], r["companies_updated"], r["contacts_created"]) == (2, 0, 0)
+    co = (await db.execute(select(Company).where(Company.legal_name == "Kenyin Hardware Sdn Bhd"))).scalar_one()
+    assert (co.phone, co.general_email) == ("+6073349097", "sales@kenyin.example.my")
+    assert co.domain is None                          # an email address alone never sets the website
+    loc = (await db.execute(select(CompanyLocation).where(CompanyLocation.company_id == co.id))).scalar_one()
+    assert (loc.address, loc.city, loc.state) == ("5, Jalan Riang 21", "Johor Bahru", "Johor")
+
+    co.phone = "+60111111111"                         # user edit must survive a re-import
+    await db.commit()
+    again = (await _commit(client, data)).json()
+    assert (again["companies_created"], again["companies_updated"]) == (0, 0)
+    await db.refresh(co)
+    assert co.phone == "+60111111111"
+    notes = (await db.execute(select(Note.body).where(Note.company_id == co.id))).scalars().all()
+    assert notes == ["Ask for: Sales lead"]           # re-import doesn't repeat the note

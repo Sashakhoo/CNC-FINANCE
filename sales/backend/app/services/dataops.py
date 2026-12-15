@@ -25,6 +25,7 @@ from app.services.titles import normalize_title
 MAX_BYTES = 5_000_000
 MAX_ROWS = 5000
 MAX_COLS = 60
+MAX_NOTE = 5000
 
 FIELDS = {
     "company": ["company", "company name", "organisation", "organization", "employer", "account"],
@@ -37,11 +38,13 @@ FIELDS = {
     "email": ["email", "e-mail", "email address", "work email", "business email"],
     "phone": ["phone", "telephone", "mobile", "tel", "contact number"],
     "profile": ["linkedin", "linkedin url", "profile", "profile url"],
+    "address": ["address", "company address", "street address"],
     "city": ["city", "town"],
     "state": ["state", "region", "province"],
     "industry": ["industry", "sector"],
     "employees": ["employees", "company size", "headcount", "staff"],
     "source": ["source", "lead source"],
+    "notes": ["notes", "note", "remarks", "comments"],
 }
 
 
@@ -120,7 +123,7 @@ def _val(row: list[str], headers: list[str], mapping: dict, key: str) -> str:
     col = mapping.get(key)
     if not col or col not in headers:
         return ""
-    return (row[headers.index(col)] or "").strip()[:1000]
+    return (row[headers.index(col)] or "").strip()[:MAX_NOTE if key == "notes" else 1000]
 
 
 async def _is_suppressed(db: AsyncSession, email: str | None, domain: str | None) -> bool:
@@ -150,6 +153,7 @@ async def import_rows(db: AsyncSession, headers: list[str], rows: list[list[str]
     res = ImportResult()
     src_label = f"Import: {filename}"[:120]
     company_cache: dict[str, Company] = {}
+    touched: set[int] = set()   # companies already counted as created or updated
     for i, row in enumerate(rows, start=2):
         g = lambda k: _val(row, headers, mapping, k)  # noqa: E731
         company_name = g("company")
@@ -190,6 +194,7 @@ async def import_rows(db: AsyncSession, headers: list[str], rows: list[list[str]
                 await db.flush()
                 res.companies_created += 1
                 created_now = True
+                touched.add(company.id)
                 log_activity(db, "created", f"Imported from {filename}", company_id=company.id, user_id=user_id)
             company_cache[key] = company
             changed = False
@@ -206,14 +211,32 @@ async def import_rows(db: AsyncSession, headers: list[str], rows: list[list[str]
                 if v:
                     db.add(CompanySource(company_id=company.id, field_name=f, value=str(v)[:2000], provenance=Provenance.USER_PROVIDED,
                                          source_type=SourceType.USER_IMPORT, provider=source_value[:80]))
-            if (g("city") or g("state")) and not await db.scalar(select(CompanyLocation.id).where(CompanyLocation.company_id == company.id)):
-                db.add(CompanyLocation(company_id=company.id, city=g("city")[:120] or None, state=g("state")[:120] or None, is_primary=True))
+            if (g("address") or g("city") or g("state")) and not await db.scalar(select(CompanyLocation.id).where(CompanyLocation.company_id == company.id)):
+                db.add(CompanyLocation(company_id=company.id, address=g("address") or None, city=g("city")[:120] or None,
+                                       state=g("state")[:120] or None, is_primary=True))
                 changed = True
             if changed and not created_now:
+                touched.add(company.id)
                 res.companies_updated += 1
+
+        note = g("notes")
+        if note and not await db.scalar(select(Note.id).where(Note.company_id == company.id, Note.body == note,
+                                                              Note.deleted_at.is_(None)).limit(1)):
+            db.add(Note(company_id=company.id, body=note, user_id=user_id))
 
         full_name = g("contact") or " ".join(x for x in (g("first_name"), g("last_name")) if x)
         if not full_name:
+            # No person on this row, so its phone and email are the company's own.
+            filled = False
+            for attr, value in (("phone", g("phone")[:60]), ("general_email", email)):
+                if not value:
+                    continue
+                filled |= _fill(company, attr, value)
+                db.add(CompanySource(company_id=company.id, field_name=attr, value=value, provenance=Provenance.USER_PROVIDED,
+                                     source_type=SourceType.USER_IMPORT, provider=source_value[:80]))
+            if filled and company.id not in touched:
+                touched.add(company.id)
+                res.companies_updated += 1
             continue
         norm = normalize_person_name(full_name)
         if not norm:
