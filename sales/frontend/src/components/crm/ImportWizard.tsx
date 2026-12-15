@@ -12,8 +12,8 @@ interface Result { job_id: number; companies_created: number; companies_updated:
 
 const LABELS: Record<string, string> = {
   company: 'Company name', website: 'Website', domain: 'Domain', contact: 'Full name', first_name: 'First name', last_name: 'Last name',
-  title: 'Job title', email: 'Business email', phone: 'Phone', profile: 'Professional profile URL', city: 'City', state: 'State',
-  industry: 'Industry', employees: 'Company size', source: 'Source',
+  title: 'Job title', email: 'Business email', phone: 'Phone', profile: 'Professional profile URL', address: 'Address', city: 'City', state: 'State',
+  industry: 'Industry', employees: 'Company size', source: 'Source', notes: 'Company notes',
 };
 const STEPS = ['Upload', 'Map columns', 'Preview', 'Import'];
 
@@ -108,7 +108,9 @@ export function ImportWizard({ open, onClose }: { open: boolean; onClose: () => 
           </dl>
           {result.skipped_rows.length > 0 && <div><div className="label mb-1">Skipped rows</div>
             <ul className="max-h-48 overflow-y-auto text-xs space-y-1">{result.skipped_rows.map((s, i) => <li key={i}>Row {s.row}: {s.reason}</li>)}</ul></div>}
-          <div className="flex gap-2"><Link to="/prospects?status=REVIEW" className="btn-primary" onClick={close}>Review imported prospects</Link>
+          <div className="flex gap-2">{result.contacts_created + result.contacts_updated > 0
+            ? <Link to="/prospects?status=REVIEW" className="btn-primary" onClick={close}>Review imported prospects</Link>
+            : <Link to="/companies?sort=created_at&desc=true" className="btn-primary" onClick={close}>View imported companies</Link>}
             {result.duplicates_flagged > 0 && <Link to="/settings?tab=Duplicates" className="btn-ghost" onClick={close}>Review duplicates</Link>}</div>
         </div>
       )}
