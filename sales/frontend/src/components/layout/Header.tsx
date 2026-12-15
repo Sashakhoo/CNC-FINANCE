@@ -34,7 +34,7 @@ export function Header() {
         <div className="font-display text-[15px] text-mute">{title}</div>
         <div className="flex-1" />
         <ThemeToggle />
-        <span className="rounded-full" title={me ? `${me.username} · ${me.role}` : undefined}><UserAvatar name={me?.username ?? '?'} size={40} /></span>
+        <span className="rounded-full" title={me ? `${me.username} · ${me.role}` : undefined}><UserAvatar name={me?.username ?? '?'} owner={me?.is_owner} size={40} /></span>
       </div>
     </header>
   );

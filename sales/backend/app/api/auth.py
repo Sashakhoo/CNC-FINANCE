@@ -1,7 +1,7 @@
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import rate_limit
@@ -74,17 +74,24 @@ async def logout(request: Request, response: Response):
     return {"ok": True}
 
 
+async def _owner_id(db: AsyncSession) -> int | None:
+    """The first account to sign in to the CRM: the business owner, whose avatar is fixed."""
+    return await db.scalar(select(func.min(User.id)))
+
+
 @router.get("/me")
-async def me(user: CurrentUser = Depends(get_current_user)):
+async def me(user: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_session)):
     return {"id": user.id, "username": user.username, "role": user.role.value, "finance_role": user.finance_role,
-            "can_edit": user.can_edit(), "finance_url": get_settings().finance_public_url}
+            "can_edit": user.can_edit(), "finance_url": get_settings().finance_public_url,
+            "is_owner": user.id == await _owner_id(db)}
 
 
 @router.get("/users")
 async def list_users(_: CurrentUser = Depends(require_admin), db: AsyncSession = Depends(get_session)):
     rows = (await db.execute(select(User).order_by(User.finance_username))).scalars().all()
+    owner = await _owner_id(db)
     return [{"id": u.id, "username": u.finance_username, "role": u.role.value, "finance_role": u.finance_role,
-             "last_login_at": u.last_login_at} for u in rows]
+             "last_login_at": u.last_login_at, "is_owner": u.id == owner} for u in rows]
 
 
 class RoleIn(BaseModel):
