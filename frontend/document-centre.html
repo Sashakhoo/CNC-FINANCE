@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10372A">
 <script src="/assets/theme.js"></script>
+<script src="/assets/company.js"></script>
 <title>CNC Document Centre</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/assets/favicon.png">
@@ -148,6 +149,7 @@
 <nav class="side" aria-label="Document Centre">
   <div class="brand"><div class="brand-mark"><img src="/assets/logo-icon-light.png" alt="codencode"></div>
     <div><div class="brand-name">CNC <em>FINANCE</em></div><div class="brand-tag">Document Centre</div></div></div>
+  <div class="co-switch" data-company hidden></div>
   <button class="nav-pill active" data-view="overview">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
     <span>Overview</span>
@@ -1653,6 +1655,7 @@ window.addEventListener('resize', () => { if(pdf && $('view-stamp').classList.co
 (async function init(){
   Dino.show('Opening Document Centre…', 0);
   try {
+    await Company.load();
     CFG = await api('/stamp/config');
     ME = await api('/me');
     $('who').textContent = CFG.user.username + ' · ' + CFG.user.role + ' · ';

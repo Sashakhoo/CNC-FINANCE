@@ -96,6 +96,23 @@ assets: id, name, category, cost, dep
 notes:  id (always 1), text, updated_at
 ```
 
+## Two companies
+
+The app keeps books for Code N Code Solution (`cnc`, the main one) and CNC
+Technology and Solution (`cts`, a partnership). Nothing is ever combined.
+- Each has its own SQLite file: `DB_PATH`, and `company-cts.db` beside it (stamp
+  files: `company-cts/` inside the stamp folder). **Back up both.** Accounts,
+  company access and letterhead details (`users`, `company_access`,
+  `companies`) live only in the main file.
+- Every request names its company with `?co=cts` (none = main).
+  `frontend/assets/company.js` adds it to fetch, links and `window.open`;
+  `main.CompanyMiddleware` selects the file; `auth.require_auth` checks access.
+  Load `company.js` on any new signed-in page, and `await Company.load()` first.
+- Never hardcode a company name, bank or address: use `companies.profile()`.
+- Telegram, LMS, Sales CRM, HRDC quotations, the seed and the one-off
+  migrations are for the main company only.
+- `cts` documents are numbered `CTS-INV-001`, `CTS-RCP-001`, ...
+
 ## Design system (preserve this — don't restyle)
 
 Bright "private banking" look: warm ivory canvas, white cards, emerald and

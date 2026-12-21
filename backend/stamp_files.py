@@ -75,20 +75,21 @@ class LocalStorage(Storage):
             return False
 
 
-_storage = None
+_storages: dict = {}
 
 
 def storage_root() -> str:
     """Defaults to a folder beside the database, so on Railway it lives on
-    the same persistent /data volume as cnc.db and survives deploys."""
-    explicit = os.environ.get("STAMP_STORAGE_PATH", "").strip()
-    if explicit:
-        return explicit
-    return os.path.join(os.path.dirname(os.path.abspath(db_storage.DB_PATH)), "stamp_files")
+    the same persistent /data volume as cnc.db and survives deploys. Every
+    company but the main one has its own folder inside it."""
+    root = os.environ.get("STAMP_STORAGE_PATH", "").strip() or os.path.join(
+        os.path.dirname(os.path.abspath(db_storage.DB_PATH)), "stamp_files")
+    key = db_storage.current_company()
+    return root if key == db_storage.MAIN_COMPANY else os.path.join(root, f"company-{key}")
 
 
 def get_storage() -> Storage:
-    global _storage
-    if _storage is None:
-        _storage = LocalStorage(storage_root())
-    return _storage
+    root = storage_root()
+    if root not in _storages:
+        _storages[root] = LocalStorage(root)
+    return _storages[root]

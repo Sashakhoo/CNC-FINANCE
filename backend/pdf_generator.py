@@ -34,9 +34,10 @@ def _logo_data_uri() -> str:
 
 LOGO_URI = _logo_data_uri()
 
-# --- business identity (from the SSM extract) --------------------------------
+# --- the main company, from its SSM extract. Pages read companies.profile(), which
+# starts from these; other companies are in companies.py --------------------------------
 BUSINESS_NAME = "CODE N CODE SOLUTION"
-BUSINESS_SSM = "SSM / Business Registration No.: 202603072017 (AS0511861-M)"
+BUSINESS_REG_NO = "202603072017 (AS0511861-M)"
 BUSINESS_ADDRESS = [
     "1st Floor - Room 16, 117",
     "Jalan Mutiara Emas 10/19",
@@ -51,6 +52,24 @@ BANK = {
     "Account Name": "CODE N CODE SOLUTION",
     "Account No.": "5512 7610 6077",
 }
+
+
+def _companies():
+    import companies               # companies.py takes its defaults from the constants above
+    return companies
+
+
+def _biz() -> dict:
+    return _companies().profile()
+
+
+def ssm_line(biz: dict) -> str:
+    return f"SSM / Business Registration No.: {biz['reg_no']}"
+
+
+def contact_line(biz: dict) -> str:
+    return " • ".join(x for x in (biz["phone"], biz["email"]) if x)
+
 
 MINT = "#12d69a"
 INK = "#15141a"
@@ -118,8 +137,10 @@ def _rm(n) -> str:
 
 
 def _header(doc_type: str, doc_no: str, meta_rows: list, status: tuple | None) -> str:
-    addr = "<br>".join(_esc(l) for l in BUSINESS_ADDRESS)
-    logo = f'<img class="logo" src="{LOGO_URI}">' if LOGO_URI else ""
+    biz = _biz()
+    addr = "<br>".join(_esc(l) for l in biz["address"].splitlines())
+    logo_uri = _companies().logo_uri()
+    logo = f'<img class="logo" src="{logo_uri}">' if logo_uri else ""
     meta = "".join(f"<div>{_esc(k)}: <b>{_esc(v)}</b></div>" for k, v in meta_rows)
     status_html = ""
     if status:
@@ -129,11 +150,11 @@ def _header(doc_type: str, doc_no: str, meta_rows: list, status: tuple | None) -
     <div class="head">
       <div>
         {logo}
-        <div class="biz-name">{_esc(BUSINESS_NAME)}</div>
-        <div class="biz-line">{_esc(BUSINESS_SSM)}</div>
+        <div class="biz-name">{_esc(biz["name"])}</div>
+        <div class="biz-line">{_esc(ssm_line(biz))}</div>
         <div class="biz-line">{addr}</div>
-        <div class="biz-line">{_esc(BUSINESS_CONTACT)}</div>
-        <div class="biz-line">{_esc(BUSINESS_SITE)}</div>
+        <div class="biz-line">{_esc(contact_line(biz))}</div>
+        <div class="biz-line">{_esc(biz["website"])}</div>
       </div>
       <div class="doc-side">
         <div class="doc-type">{_esc(doc_type)}</div>
@@ -158,7 +179,7 @@ def _items_table(rows: list, subnotes: list) -> str:
                  f'<td class="r">{_rm(unit)}</td><td class="r">{_rm(amt)}</td></tr>')
     notes = "".join(f'<div class="subnote">{_esc(n)}</div>' for n in subnotes if n)
     return f"""
-    <h2 class="sec">COURSE / SERVICE</h2>
+    <h2 class="sec">{"COURSE / SERVICE" if _biz()["is_main"] else "SERVICE"}</h2>
     <table class="items">
       <tr><th>Description</th><th class="r">Qty</th><th class="r">Unit Price</th><th class="r">Amount</th></tr>
       {body}
@@ -196,13 +217,21 @@ def _remarks_block(remarks: str) -> str:
 
 
 def _payment_block(reference: str) -> str:
-    cells = "".join(f"<b>{_esc(k)}:</b><span>{_esc(v)}</span>" for k, v in BANK.items())
+    biz = _biz()
+    bank = {"Bank": biz["bank_name"], "Account Name": biz["bank_account_name"], "Account No.": biz["bank_account_no"]}
+    if not biz["bank_account_no"]:           # no account yet: never show another company's
+        bank = {"Bank": "Please contact us for payment details."}
+    cells = "".join(f"<b>{_esc(k)}:</b><span>{_esc(v)}</span>" for k, v in bank.items())
     cells += f'<b>Reference:</b><span>{_esc(reference)}</span>'
     return f'<h2 class="sec">PAYMENT</h2><div class="pay-grid">{cells}</div>'
 
 
 def _footer(doc_no: str, extra_terms: str = "", payment_terms: bool = True,
-            thanks: str = "Thank you for learning with us!") -> str:
+            thanks: str = None) -> str:
+    biz = _biz()
+    if thanks is None:
+        thanks = "Thank you for learning with us!" if biz["is_main"] else "Thank you for your business!"
+    reach = " • ".join(x for x in (biz["website"], biz["email"], biz["phone"]) if x)
     today = _date.today().strftime("%d %B %Y")
     standard_terms = (
         '<div><b>Payment Terms:</b> Payment is due within 14 days from the issue date.</div>'
@@ -214,8 +243,8 @@ def _footer(doc_no: str, extra_terms: str = "", payment_terms: bool = True,
       {standard_terms}
     </div>
     <div class="foot">
-      <div><span class="strong">{_esc(BUSINESS_NAME)}</span> • SSM No.: 202603072017 (AS0511861-M)</div>
-      <div>{_esc(BUSINESS_SITE)} • codencodemy@gmail.com • 0196811628</div>
+      <div><span class="strong">{_esc(biz["name"])}</span> • SSM No.: {_esc(biz["reg_no"])}</div>
+      <div>{_esc(reach)}</div>
       {f"<div>{_esc(thanks)}</div>" if thanks else ""}
       <div><i>This is a computer-generated document. No signature is required.</i></div>
       <div>{_esc(doc_no)} • Generated {today}</div>
@@ -267,7 +296,7 @@ def render_invoice_pdf(invoice_no: str, contact: str, date: str, due: str, amoun
                  (it.get("qty", 1) or 1) * (it.get("unit_price", 0) or 0)) for it in items]
         subtotal = sum(r[3] for r in rows)
     else:
-        rows = [(description or "Course / consulting services", 1, amount, amount)]
+        rows = [(description or ("Course / consulting services" if _biz()["is_main"] else "Services"), 1, amount, amount)]
         subtotal = amount
     after_discount = subtotal * (1 - (discount_pct or 0) / 100)
     total = after_discount * (1 + (tax_pct or 0) / 100)

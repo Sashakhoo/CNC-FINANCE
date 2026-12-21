@@ -11,6 +11,7 @@ import html as _html
 import pathlib
 from datetime import datetime
 
+import companies
 import pdf_generator as _pg
 import quote_store
 
@@ -31,7 +32,7 @@ WEB_FONTS = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?fam
 
 CSS = f"""
 @page {{ size: A4; margin: 16mm 15mm 18mm 15mm;
-  @bottom-left {{ content: "Code N Code Solution · codencode.my"; font: 7pt 'Inter'; color: #8b8894; }}
+  @bottom-left {{ content: "@@COMPANY@@"; font: 7pt 'Inter'; color: #8b8894; }}
   @bottom-right {{ content: "Page " counter(page) " of " counter(pages); font: 7pt 'JetBrains Mono'; color: #8b8894; }} }}
 * {{ box-sizing: border-box; margin: 0; padding: 0; }}
 body {{ font-family: 'Inter', Arial, 'Noto Sans CJK SC', sans-serif; font-size: 8.6pt; line-height: 1.5; color: {INK}; }}
@@ -159,17 +160,19 @@ def build_html(q: dict, *, for_pdf: bool = True, parts: tuple = ("quote", "outli
     all_trainers_attached = "*" in official_trainers
 
     # header
-    logo = f'<img class="logo" src="{_pg.LOGO_URI}" alt="codencode.my">' if _pg.LOGO_URI else ""
-    addr = ("".join(f'<div class="biz-line">{esc(l)}</div>' for l in _pg.BUSINESS_ADDRESS)
+    biz = companies.profile()
+    logo_uri = companies.logo_uri()
+    logo = f'<img class="logo" src="{logo_uri}" alt="{esc(biz["website"])}">' if logo_uri else ""
+    addr = ("".join(f'<div class="biz-line">{esc(l)}</div>' for l in biz["address"].splitlines())
             if q.get("show_address") else "")
     meta = [("Issue date", fdate(q.get("date"))), ("Valid until", fdate(q.get("valid_until")))]
     if q.get("reference_no"):
         meta.append(("Reference", q["reference_no"]))
     head = f"""
     <div class="head">
-      <div>{logo}<div class="biz">Code N Code Solution</div>
-        <div class="biz-line">{esc(_pg.BUSINESS_SSM)}</div>{addr}
-        <div class="biz-line">{esc(_pg.BUSINESS_CONTACT)} · {esc(_pg.BUSINESS_SITE)}</div></div>
+      <div>{logo}<div class="biz">{esc(biz["document_name"])}</div>
+        <div class="biz-line">{esc(_pg.ssm_line(biz))}</div>{addr}
+        <div class="biz-line">{esc(" · ".join(x for x in (_pg.contact_line(biz), biz["website"]) if x))}</div></div>
       <div class="doc-side"><div class="doc-type">QUOTATION{'<span class="tag">HRDC CLAIMABLE</span>' if hrdc else ''}</div>
         <div class="doc-no">{esc(q.get('number'))}</div>
         <div class="meta">{''.join(f'<div>{esc(k)}: <b>{esc(v)}</b></div>' for k, v in meta if v)}</div></div>
@@ -219,8 +222,8 @@ def build_html(q: dict, *, for_pdf: bool = True, parts: tuple = ("quote", "outli
                  + (f'<div class="item-desc">{esc(it.get("description"))}</div>' if it.get("description") else "")
                  + f'</td>{claim}<td class="r n">{esc(_qty(it.get("qty")))}</td><td class="r n">{rm(it.get("unit_price"))}</td>'
                  f'<td class="r n">{rm(amt)}</td></tr>')
-    table = f"""<h2>{'Cost breakdown' if hrdc else 'Course / service'}</h2><table class="items">
-      <tr><th>#</th><th>Item</th>{'<th>HRDC</th>' if hrdc else ''}<th class="r">Qty (pax)</th><th class="r">Unit price</th><th class="r">Amount</th></tr>
+    table = f"""<h2>{'Cost breakdown' if hrdc else 'Course / service' if biz['is_main'] else 'Service'}</h2><table class="items">
+      <tr><th>#</th><th>Item</th>{'<th>HRDC</th>' if hrdc else ''}<th class="r">{'Qty (pax)' if biz['is_main'] else 'Qty'}</th><th class="r">Unit price</th><th class="r">Amount</th></tr>
       {rows}</table>"""
 
     trows = f'<div class="trow"><span>Subtotal</span><span>{rm(t["subtotal"])}</span></div>'
@@ -274,7 +277,7 @@ def build_html(q: dict, *, for_pdf: bool = True, parts: tuple = ("quote", "outli
                 blocks += _outline(c["name"], "", c["sessions"], plain)
     if q.get("claude_block") and not hrdc:
         blocks += f'<div class="claude"><div class="lbl">Getting the most from Claude</div>{esc(s.get("claude_block"))}</div>'
-    page2 = (f'<section class="sheet">{watermark}<h1 class="course-h" style="font-size:15pt;">Course content</h1>'
+    page2 = (f'<section class="sheet">{watermark}<h1 class="course-h" style="font-size:15pt;">{'Course content' if biz['is_main'] else 'Scope of work'}</h1>'
              f'<div class="course-meta">{esc(q.get("number"))} · {"simple overview" if plain else "detailed outline"}</div>'
              f'{blocks}</section>') if blocks else ""
 
@@ -321,7 +324,11 @@ def build_html(q: dict, *, for_pdf: bool = True, parts: tuple = ("quote", "outli
                      f'{attached}{profiles}{tp_ref}{ppl}</section>')
 
     fonts = f"<style>{FONT_FACES}</style>" if for_pdf else WEB_FONTS
-    return (f'<!DOCTYPE html><html><head><meta charset="utf-8">{fonts}<style>{CSS}</style></head>'
+    # Printed in the page footer through CSS, so keep it to plain characters.
+    foot = "".join(ch for ch in " · ".join(x for x in (biz["document_name"], biz["website"]) if x)
+                   if ch not in '"\\<>\n')
+    css = CSS.replace("@@COMPANY@@", foot)
+    return (f'<!DOCTYPE html><html><head><meta charset="utf-8">{fonts}<style>{css}</style></head>'
             f'<body>{page1 if "quote" in parts else ""}{page2 if "outline" in parts else ""}'
             f'{extra if "extra" in parts else ""}</body></html>')
 

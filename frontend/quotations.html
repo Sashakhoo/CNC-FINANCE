@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10372A">
 <script src="/assets/theme.js"></script>
+<script src="/assets/company.js"></script>
 <title>Quotation Builder · CNC Finance</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,6 +24,7 @@
   @media (max-width:640px){ .top{padding:14px 14px 0;} .top > *{margin-bottom:12px;} .top > .grow{order:1;} .top > [data-theme-toggle]{order:2;} .top > div:not(.tabs){order:3; flex-basis:100%;} .top .tabs{order:4;} .wrap{padding:0 14px 36px;} }
   .wrap{padding:0 34px 48px;}
   .view{display:none;} .view.on{display:block;}
+  .no-hrdc .hrdc-co, body:not(.no-hrdc) .std-co{display:none !important;}
   .row{display:grid; gap:10px; grid-template-columns:repeat(var(--n,2), minmax(0,1fr)); margin-bottom:10px;}
   .check{display:flex; gap:7px; align-items:center; font-size:12px; font-weight:500;}
   .seg{display:flex; gap:4px; background:var(--bg); border-radius:8px; padding:4px;}
@@ -75,7 +77,8 @@
 <body>
 <div class="top">
   <a class="pill-btn" href="/" title="Back to the finance dashboard">← Finance</a>
-  <div><h1>Quotation Builder</h1><div class="sub">Non-HRDC (QUO-) and HRDC Claimable (QHR-) quotations · never touches the ledger</div></div>
+  <div><h1>Quotation Builder</h1><div class="sub" id="q-sub">Non-HRDC (QUO-) and HRDC Claimable (QHR-) quotations · never touches the ledger</div></div>
+  <div class="co-switch light" data-company hidden></div>
   <span class="grow"></span>
   <button class="pill-btn" data-theme-toggle>Dark mode</button>
   <div class="tabs" role="tablist">
@@ -92,10 +95,10 @@
     <div class="card">
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:12px;">
         <div class="field" style="flex:1; min-width:180px;"><label for="f-q">Search</label><input id="f-q" placeholder="Number or company"></div>
-        <div class="field"><label for="f-type">Type</label><select id="f-type"><option value="">All</option><option value="standard">Non-HRDC</option><option value="hrdc">HRDC</option></select></div>
+        <div class="field hrdc-co"><label for="f-type">Type</label><select id="f-type"><option value="">All</option><option value="standard">Non-HRDC</option><option value="hrdc">HRDC</option></select></div>
         <div class="field"><label for="f-status">Status</label><select id="f-status"><option value="">All</option><option>Draft</option><option>Sent</option><option>Accepted</option><option>Declined</option><option>Expired</option></select></div>
-        <button class="pill-btn dark" onclick="newQuote('standard')">＋ Non-HRDC quote</button>
-        <button class="pill-btn mint" onclick="newQuote('hrdc')">＋ HRDC quote</button>
+        <button class="pill-btn dark" onclick="newQuote('standard')">＋ <span class="hrdc-co">Non-HRDC</span><span class="std-co">New</span> quote</button>
+        <button class="pill-btn mint hrdc-co" onclick="newQuote('hrdc')">＋ HRDC quote</button>
       </div>
       <div class="tbl-wrap"><table><thead><tr><th>No.</th><th>Type</th><th>Company</th><th>Issued</th><th>Valid until</th><th>Status</th><th style="text-align:right;">Total</th><th></th></tr></thead><tbody id="list-body"></tbody></table></div>
     </div>
@@ -105,7 +108,7 @@
   <section class="view" id="v-build">
     <div class="builder">
       <div class="card form-card">
-        <div class="seg" id="type-seg" role="radiogroup" aria-label="Quotation type">
+        <div class="seg hrdc-co" id="type-seg" role="radiogroup" aria-label="Quotation type">
           <button data-type="standard" class="on">Type A — Non-HRDC<small>Standard quotation · QUO-</small></button>
           <button data-type="hrdc">Type B — HRDC Claimable<small>HRD Corp programmes · QHR-</small></button>
         </div>
@@ -290,7 +293,7 @@ async function loadList(){
     (!q || (x.number + ' ' + (x.company || x.contact)).toLowerCase().includes(q)));
   $('list-body').innerHTML = rows.length ? rows.map(x => `<tr>
     <td class="mono"><b>${esc(x.number)}</b></td>
-    <td><span class="tag ${x.qtype === 'hrdc' ? 'hrdc' : 'std'}">${x.qtype === 'hrdc' ? 'HRDC' : 'NON-HRDC'}</span></td>
+    <td><span class="tag ${x.qtype === 'hrdc' ? 'hrdc' : 'std'}">${x.qtype === 'hrdc' ? 'HRDC' : META.hrdc ? 'NON-HRDC' : 'STANDARD'}</span></td>
     <td>${esc(x.company || x.contact)}${x.qtype === 'hrdc' && x.hrdc.grant_status && x.hrdc.grant_status !== 'Quote' ? `<br><span class="note">Grant: ${esc(x.hrdc.grant_status)}${x.hrdc.grant_id ? ' · ' + esc(x.hrdc.grant_id) : ''}</span>` : ''}</td>
     <td class="mono" style="color:var(--dim);">${esc(x.date)}</td><td class="mono" style="color:var(--dim);">${esc(x.valid_until || '—')}</td>
     <td><span class="tag ${x.display_status.toLowerCase()}">${x.display_status.toUpperCase()}</span>${x.invoice_id ? '<br><span class="note">invoiced</span>' : ''}</td>
@@ -300,7 +303,7 @@ async function loadList(){
       <a class="pill-btn small" href="/api/quotes/${x.id}/pdf" target="_blank" rel="noopener">PDF</a>
       <button class="pill-btn small" onclick="duplicate(${x.id})">Duplicate</button>
       <button class="pill-btn small danger" onclick="del(${x.id})">Delete</button></td></tr>`).join('')
-    : `<tr><td colspan="8" class="note" style="padding:14px 8px;">No quotations yet — start a Non-HRDC or HRDC quote above.</td></tr>`;
+    : `<tr><td colspan="8" class="note" style="padding:14px 8px;">No quotations yet — start one above.</td></tr>`;
 }
 ['f-q','f-type','f-status'].forEach(id => $(id).addEventListener('input', loadList));
 async function duplicate(id){
@@ -563,13 +566,13 @@ function waText(lang){
     const pax = {en:'pax', zh:'位', bm:'pax'}[lang];
     return `• ${l.t} — ${l.q} ${pax} × ${rm(l.p)} = ${rm(l.a)}`;
   }).join('\n');
-  if(lang === 'zh') return `您好 ${name}，\n这是 Code N Code Solution 的报价单 ${num}：\n\n${L}\n\n总额：${grand}${sst}` +
+  if(lang === 'zh') return `您好 ${name}，\n这是 ${Company.current.short_name} 的报价单 ${num}：\n\n${L}\n\n总额：${grand}${sst}` +
     (hrdc && claim ? `\nHRD Corp 可申报：${claim[1]}（${q.hrdc.grant_scheme || 'HRDC'}）` + (prog && prog.programme_code ? `，课程编号 ${prog.programme_code}` : '') : '') +
     `\n有效期至 ${until}。\n\n如需确认或有任何疑问，请随时告诉我们 😊`;
-  if(lang === 'bm') return `Hai ${name},\nBerikut sebut harga ${num} daripada Code N Code Solution:\n\n${L}\n\nJumlah: ${grand}${sst}` +
+  if(lang === 'bm') return `Hai ${name},\nBerikut sebut harga ${num} daripada ${Company.current.short_name}:\n\n${L}\n\nJumlah: ${grand}${sst}` +
     (hrdc && claim ? `\nBoleh dituntut HRD Corp: ${claim[1]} (${q.hrdc.grant_scheme || 'HRDC'})` + (prog && prog.programme_code ? `, ID Program ${prog.programme_code}` : '') : '') +
     `\nSah sehingga ${until}.\n\nSila maklumkan jika ingin teruskan atau ada sebarang pertanyaan 😊`;
-  return `Hi ${name},\nHere's our quotation ${num} from Code N Code Solution:\n\n${L}\n\nTotal: ${grand}${sst}` +
+  return `Hi ${name},\nHere's our quotation ${num} from ${Company.current.short_name}:\n\n${L}\n\nTotal: ${grand}${sst}` +
     (hrdc && claim ? `\nHRD Corp claimable: ${claim[1]} under ${q.hrdc.grant_scheme || 'HRDC'}` + (prog && prog.programme_code ? ` (Programme ID ${prog.programme_code})` : '') : '') +
     `\nValid until ${until}.\n\nLet us know if you'd like to go ahead or have any questions 😊`;
 }
@@ -584,12 +587,12 @@ $('m-wa').addEventListener('click', e => { if(e.target.id === 'm-wa') closeWa();
 // ── catalogue ─────────────────────────────────────────────────────────
 let catSel = null;
 function renderCatList(){
-  $('cat-list').innerHTML = `<div class="grp">Non-HRDC courses</div>` +
+  $('cat-list').innerHTML = `<div class="grp">${META.hrdc ? 'Non-HRDC courses' : 'Courses and services'}</div>` +
     META.courses.map(c => `<button class="${catSel === 'c' + c.id ? 'on' : ''}" onclick="editCat('c', ${c.id})">${esc(c.name)}<br><span class="note">${c.default_price ? rm(c.default_price) + ' / ' + c.price_unit : 'price set per quote'}${c.active ? '' : ' · hidden'}${c.sessions.length ? '' : ' · no outline yet'}</span></button>`).join('') +
-    `<button onclick="editCat('c', 0)" style="color:var(--good); font-weight:600;">＋ New course</button>` +
-    `<div class="grp">HRD Corp programmes</div>` +
+    `<button onclick="editCat('c', 0)" style="color:var(--good); font-weight:600;">＋ New ${META.hrdc ? 'course' : 'item'}</button>` +
+    (!META.hrdc ? '' : `<div class="grp">HRD Corp programmes</div>` +
     META.programmes.map(p => `<button class="${catSel === 'p' + p.id ? 'on' : ''}" onclick="editCat('p', ${p.id})">${esc(p.title)}<br><span class="note">${rm(p.fee_cap)} / pax · ${esc(p.status)}${p.programme_code ? '' : ' · no Programme ID'}</span></button>`).join('') +
-    (META.is_director ? `<button onclick="editCat('p', 0)" style="color:var(--good); font-weight:600;">＋ New programme</button>` : '');
+    (META.is_director ? `<button onclick="editCat('p', 0)" style="color:var(--good); font-weight:600;">＋ New programme</button>` : ''));
 }
 function sessRows(list){
   return `<div class="lbl" style="margin:10px 0 6px;">Session-by-session content (page 2)</div>
@@ -687,19 +690,19 @@ function renderSettings(){
   const fld = (id, label, v, type = 'text', extra = '') => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(v ?? '')}" ${extra}></div>`;
   $('settings-card').innerHTML = `${META.is_director ? '' : '<div class="msg warn" style="margin-bottom:12px;">Only a director can change these settings.</div>'}
     <fieldset ${ro} style="border:none;">
-    <div class="sec" style="margin-top:0;">Training provider (HRD Corp)</div>
+    <div class="hrdc-co"><div class="sec" style="margin-top:0;">Training provider (HRD Corp)</div>
     <div class="row" style="--n:4;">${fld('s-tpno', 'MyCoID / TP number', s.tp_number)}${fld('s-tpfrom', 'Registration from', s.tp_valid_from, 'date')}${fld('s-tpto', 'Registration until', s.tp_valid_to, 'date')}${fld('s-tpcert', 'TP certificate reference', s.tp_certificate_ref)}</div>
     <div class="sec">HRD Corp rules <span class="note" style="font-weight:400;">— check these against the HRD Corp portal; they change</span></div>
     <div class="row" style="--n:3;">${fld('s-lead', 'Grant lead time (days before training)', s.lead_days, 'number')}${fld('s-att', 'Attendance threshold (%)', s.attendance_threshold, 'number')}${fld('s-claim', 'Claim deadline after training (days)', s.claim_deadline_days, 'number')}</div>
     <div class="row" style="--n:3;">${fld('s-acm-mat', 'ACM cap: materials per pax (RM)', caps.materials_per_pax, 'number', 'step="0.01" placeholder="not set"')}</div>
     <div class="field" style="margin-bottom:10px;"><label for="s-hrdcsst">SST note on HRDC quotations</label><textarea id="s-hrdcsst">${esc(s.hrdc_sst_note)}</textarea></div>
-    <div class="sec">Defaults</div>
+    </div><div class="sec">Defaults</div>
     <div class="row" style="--n:3;">${fld('s-valid', 'Validity (days)', s.validity_days, 'number')}${fld('s-sst', 'SST rate (%)', s.sst_rate, 'number', 'step="0.5"')}</div>
     <label class="check" style="margin-bottom:10px;"><input type="checkbox" id="s-addr" ${s.show_address ? 'checked' : ''}> Show business address on new quotations</label>
     <div class="field" style="margin-bottom:10px;"><label for="s-terms">Payment terms</label><textarea id="s-terms">${esc(s.payment_terms)}</textarea></div>
     <div class="field" style="margin-bottom:10px;"><label for="s-tier">Tiered pax note</label><textarea id="s-tier">${esc(s.tier_note)}</textarea></div>
     <div class="field" style="margin-bottom:10px;"><label for="s-claude">Claude orientation block</label><textarea id="s-claude" rows="5">${esc(s.claude_block)}</textarea></div>
-    <div class="sec">Official documents attached to HRDC quotations</div>
+    <div class="hrdc-co"><div class="sec">Official documents attached to HRDC quotations</div>
     <div class="note" style="margin-bottom:6px;">These PDFs are added to every HRDC quotation PDF, after the quote. Each programme's own course outline is uploaded in Catalogue.</div>
     ${attachRow('tp', '', 'Training Provider Registration Certificate', (s.attachments || {}).tp_certificate)}
     ${attachRow('trainer', '*', 'Trainer profiles — all trainers in one PDF (used instead of the ones below)', ((s.attachments || {}).trainers || {})['*'])}
@@ -709,7 +712,7 @@ function renderSettings(){
       <div class="field"><label>Name</label><input class="t-name" value="${esc(t.name)}"></div>
       <div class="field"><label>HRD Corp Trainer ID</label><input class="t-id mono" value="${esc(t.trainer_id)}"></div>
       <div class="field"><label>Specialisations (comma-separated)</label><input class="t-spec" value="${esc((t.specialisations || []).join(', '))}"></div>
-      <div class="field"><label>Summary</label><input class="t-sum" value="${esc(t.summary)}"></div></div>`).join('')}</div>
+      <div class="field"><label>Summary</label><input class="t-sum" value="${esc(t.summary)}"></div></div>`).join('')}</div></div>
     </fieldset>
     ${META.is_director ? '<div style="margin-top:14px;"><button class="pill-btn dark" onclick="saveSettings()">Save settings</button></div>' : ''}`;
 }
@@ -728,6 +731,8 @@ async function saveSettings(){
 // ── boot ──────────────────────────────────────────────────────────────
 async function loadMeta(){
   META = await api('/quotes/meta');
+  document.body.classList.toggle('no-hrdc', !META.hrdc);
+  if(!META.hrdc) $('q-sub').textContent = 'Quotations · never touches the ledger';
   $('clients-dl').innerHTML = META.clients.map(c => `<option value="${esc(c.company)}">`).join('');
   $('add-course').innerHTML = '<option value="">＋ Add course from catalogue…</option>' + META.courses.filter(c => c.active).map(c => `<option value="${c.id}">${esc(c.name)} — ${c.default_price ? rm(c.default_price) + ' / ' + c.price_unit : 'set price'}</option>`).join('');
   $('h-prog').innerHTML = META.programmes.filter(p => p.active).map(p => `<option value="${p.id}">${esc(p.title)} — ${rm(p.fee_cap)}/pax${p.status !== 'Approved' ? ' (' + p.status + ' — subject to approval)' : ''}</option>`).join('');
@@ -739,12 +744,13 @@ async function loadMeta(){
 (async function init(){
   Dino.show('Opening the quotation builder…', 0);
   try {
+    await Company.load();
     await loadMeta();
     if(!META.can_edit){ document.querySelectorAll('.actions button, #v-list .card > div:first-child button').forEach(b => b.disabled = true); }
     const m = location.hash.match(/^#(new-hrdc|new|q=(\d+))$/);
     if(m && m[2]) await openQuote(+m[2]);
-    else if(m && m[1] === 'new-hrdc') newQuote('hrdc');
-    else if(m && m[1] === 'new') newQuote('standard');
+    else if(m && m[1] === 'new-hrdc' && META.hrdc) newQuote('hrdc');
+    else if(m && m[1]) newQuote('standard');
     else { cur = blank('standard'); await loadList(); }
   } catch(e){ fail(e); }
   Dino.hide(true);

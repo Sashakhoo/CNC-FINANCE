@@ -24,6 +24,7 @@ from pydantic import BaseModel
 from PIL import Image
 
 import auth
+import companies
 import storage
 import stamp_files
 import stamp_pdf
@@ -88,7 +89,7 @@ def _is_admin(user: dict) -> bool:
     return auth.can(user["role"], "stamp_admin")
 
 
-async def _body(request: Request, limit: int) -> bytes:
+async def read_body(request: Request, limit: int) -> bytes:
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
         raise HTTPException(status_code=413, detail=f"File is larger than the {limit // (1024 * 1024)} MB limit.")
@@ -120,7 +121,7 @@ def _clean_filename(name: str) -> str:
     return name
 
 
-def _png(data: bytes) -> bytes:
+def clean_image(data: bytes) -> bytes:
     """Decode and re-encode every uploaded image. Whatever was uploaded, what
     gets stored is a plain PNG we produced ourselves."""
     if len(data) > MAX_IMAGE_BYTES:
@@ -152,7 +153,7 @@ def seed_defaults():
     if stamp_store.stamp_count() > 0:
         return
     chop = os.path.join(ASSET_DIR, "company_chop.png")
-    if os.path.isfile(chop):
+    if companies.is_main() and os.path.isfile(chop):      # another company uploads its own
         with open(chop, "rb") as f:
             key = stamp_files.get_storage().put(f.read(), "png")
         stamp_store.create_stamp(name="Company Chop", category="company", kind="image",
@@ -248,7 +249,8 @@ def config(request: Request):
         "server_dates": _server_dates(),
         "max_upload_mb": _max_upload_bytes() // (1024 * 1024),
         "categories": CATEGORIES,
-        "users": [u["username"] for u in storage.list_users()] if _is_admin(user) else [],
+        "users": [u["username"] for u in storage.list_users()
+                  if storage.current_company() in companies.allowed_for(u)] if _is_admin(user) else [],
     }
 
 
@@ -257,7 +259,7 @@ def config(request: Request):
 @router.post("/stamp/documents", dependencies=[Depends(same_origin)])
 async def upload_document(request: Request, filename: str = "document.pdf"):
     user = require_stamp(request)
-    data = await _body(request, _max_upload_bytes())
+    data = await read_body(request, _max_upload_bytes())
     try:
         reader = stamp_pdf.open_pdf(data, _max_upload_bytes())
     except StampError as e:
@@ -767,7 +769,7 @@ async def create_stamp(request: Request, name: str, category: str = "custom", ki
                                        color=TEXT_COLORS.get(color, TEXT_COLORS["blue"]),
                                        allowed_roles=_roles(roles), created_by=user["id"])
     else:
-        png = _png(await _body(request, MAX_IMAGE_BYTES))
+        png = clean_image(await read_body(request, MAX_IMAGE_BYTES))
         key = stamp_files.get_storage().put(png, "png")
         sid = stamp_store.create_stamp(name=name, category=category, kind="image", file_key=key,
                                        mime_type="image/png", allowed_roles=_roles(roles),
@@ -813,7 +815,7 @@ async def replace_stamp_image(stamp_id: int, request: Request):
     row = stamp_store.get_stamp_row(stamp_id)
     if not row or row["kind"] != "image":
         raise HTTPException(status_code=404, detail="Stamp not found")
-    key = stamp_files.get_storage().put(_png(await _body(request, MAX_IMAGE_BYTES)), "png")
+    key = stamp_files.get_storage().put(clean_image(await read_body(request, MAX_IMAGE_BYTES)), "png")
     stamp_store.update_stamp(stamp_id, {"file_key": key, "mime_type": "image/png"})
     _audit(request, "STAMP_UPDATED", user, None, stamp_id=stamp_id, name=row["name"], changed=["image"])
     return next(s for s in stamp_store.list_stamps(True) if s["id"] == stamp_id)
@@ -854,7 +856,7 @@ def my_signature_image(sig_id: int, request: Request):
 async def add_signature(request: Request, kind: str = "signature", saved: bool = True):
     user = require_stamp(request)
     kind = "initials" if kind == "initials" else "signature"
-    png = _trim_png(_png(await _body(request, MAX_IMAGE_BYTES)))
+    png = _trim_png(clean_image(await read_body(request, MAX_IMAGE_BYTES)))
     sid = stamp_store.add_signature(user["id"], stamp_files.get_storage().put(png, "png"), kind, saved)
     _audit(request, "SIGNATURE_UPDATED", user, None, signature_id=sid, kind=kind, saved=saved)
     return {"id": sid, "kind": kind}
@@ -875,7 +877,7 @@ def delete_signature(sig_id: int, request: Request):
 async def add_doc_image(document_id: str, request: Request):
     user = require_stamp(request)
     d = _get_doc(document_id, user, edit=True)
-    png = _png(await _body(request, MAX_IMAGE_BYTES))
+    png = clean_image(await read_body(request, MAX_IMAGE_BYTES))
     iid = stamp_store.add_doc_image(d["document_id"], stamp_files.get_storage().put(png, "png"), user["id"])
     return {"id": iid}
 
@@ -1082,9 +1084,21 @@ def _try_complete(document_id: str, base_url: str, request: Request):
 
 # --- the signer's side (public, link-only) ----------------------------------------
 
+def _in_any_company(find):
+    """Public links and Document IDs don't say which company they belong to:
+    look in each, and stay in the one that has it for the rest of the request."""
+    for key in storage.COMPANY_KEYS:
+        with storage.use_company(key):
+            found = find()
+        if found:
+            storage.set_company(key)
+            return found
+    return None
+
+
 def _signer_request(token: str, request: Request) -> tuple:
     _rate_limit(_ip(request))
-    r = stamp_store.get_sign_request_by_token(token)
+    r = _in_any_company(lambda: stamp_store.get_sign_request_by_token(token))
     if not r:
         raise HTTPException(status_code=404, detail="This signing link is not valid. Ask the sender for a new link.")
     sg = stamp_store.get_signing(r["document_id"])
@@ -1140,7 +1154,7 @@ def _data_url_png(value: str) -> bytes:
     m = re.match(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$", value or "")
     if not m:
         raise HTTPException(status_code=400, detail="The signature could not be read. Please sign again.")
-    return _trim_png(_png(base64.b64decode(m.group(2))))
+    return _trim_png(clean_image(base64.b64decode(m.group(2))))
 
 
 @router.post("/sign/{token}")
@@ -1149,7 +1163,7 @@ async def signer_submit(token: str, request: Request):
     if sg["status"] != "OPEN" or r["status"] != "PENDING":
         raise HTTPException(status_code=409, detail="This request has already been answered or withdrawn.")
     try:
-        body = json.loads(await _body(request, 8 * 1024 * 1024))
+        body = json.loads(await read_body(request, 8 * 1024 * 1024))
     except ValueError:
         raise HTTPException(status_code=400, detail="Something went wrong. Please try again.")
     if body.get("consent") is not True:
@@ -1284,7 +1298,7 @@ def _result(d: dict, matched: bool, by_file: bool) -> dict:
     company = stamp_store.get_settings()["company_name"]
     if not d or d["status"] not in ("COMPLETED", "VOID"):
         return _public(None, "NOT_FOUND",
-                       "No matching document was found in the Code N Code document registry.")
+                       "No matching document was found in our document registry.")
     if d["status"] == "VOID":
         return _public(d, "VOID", f"This document was previously registered by {company} "
                                   "but has subsequently been marked void.")
@@ -1301,7 +1315,7 @@ def verify_by_id(document_id: str, request: Request):
     ip = _ip(request)
     _rate_limit(ip)
     document_id = (document_id or "").strip().upper()
-    d = stamp_store.get_document(document_id) if DOC_ID_RE.match(document_id) else None
+    d = _in_any_company(lambda: stamp_store.get_document(document_id)) if DOC_ID_RE.match(document_id) else None
     res = _result(d, False, False)
     stamp_store.log_verification(document_id[:40], "id", res["status"], ip)
     ok = res["status"] == "REGISTERED"
@@ -1317,17 +1331,17 @@ async def verify_by_file(request: Request, document_id: str = None):
     (typed in, or embedded when we stamped it), report a mismatch."""
     ip = _ip(request)
     _rate_limit(ip)
-    data = await _body(request, _max_upload_bytes())
+    data = await read_body(request, _max_upload_bytes())
     if len(data) < 100 or b"%PDF-" not in data[:1024]:
         raise HTTPException(status_code=400, detail="Only PDF files can be verified.")
     digest = stamp_pdf.sha256_hex(data)
-    d = stamp_store.find_by_final_hash(digest)
+    d = _in_any_company(lambda: stamp_store.find_by_final_hash(digest))
     matched = d is not None
     if not d:
         claimed = (document_id or "").strip().upper()
         if not DOC_ID_RE.match(claimed):
             claimed = stamp_pdf.embedded_document_id(data) or ""
-        d = stamp_store.get_document(claimed) if claimed else None
+        d = _in_any_company(lambda: stamp_store.get_document(claimed)) if claimed else None
     res = _result(d, matched, True)
     res["sha256"] = digest
     stamp_store.log_verification(d["document_id"] if d else None, "file", res["status"], ip)

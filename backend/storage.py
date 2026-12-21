@@ -10,6 +10,7 @@ import os
 import re
 import sqlite3
 from contextlib import contextmanager
+from contextvars import ContextVar
 
 DB_PATH = os.environ.get("DB_PATH", "./cnc.db")
 
@@ -38,15 +39,58 @@ KNOWN_EXPENSE_CODES["Loan Interest"] = "6013"
 CATEGORY_CHOICES = list(KNOWN_INCOME_CODES) + list(KNOWN_EXPENSE_CODES) + list(LOAN_CODES)
 
 
+# --- which company's books ------------------------------------------------
+# One SQLite file per company. The main company keeps DB_PATH; the others sit
+# beside it. The company is set per request (main.CompanyMiddleware) and
+# everything below follows it, so no query can mix two companies.
+MAIN_COMPANY = "cnc"
+COMPANY_KEYS = ("cnc", "cts")
+NUMBER_PREFIX = {"cts": "CTS-"}          # CTS-INV-001; the main company has none
+_company: ContextVar = ContextVar("company", default=MAIN_COMPANY)
+
+
+def current_company() -> str:
+    return _company.get()
+
+
+def set_company(key: str):
+    """Switch for the rest of the current request. Prefer use_company()."""
+    if key not in COMPANY_KEYS:
+        raise ValueError(f"unknown company {key!r}")
+    return _company.set(key)
+
+
 @contextmanager
-def get_conn():
-    conn = sqlite3.connect(DB_PATH)
+def use_company(key: str):
+    token = set_company(key)
+    try:
+        yield
+    finally:
+        _company.reset(token)
+
+
+def db_path(key: str = None) -> str:
+    key = key or current_company()
+    if key == MAIN_COMPANY:
+        return DB_PATH
+    return os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), f"company-{key}.db")
+
+
+@contextmanager
+def get_conn(main: bool = False):
+    """`main=True` for what all companies share: accounts and company details."""
+    conn = sqlite3.connect(db_path(MAIN_COMPANY if main else None))
     conn.row_factory = sqlite3.Row
     try:
         yield conn
         conn.commit()
     finally:
         conn.close()
+
+
+def invoice_category() -> str:
+    """Income category for money received on an invoice."""
+    return "Course Revenue" if current_company() == MAIN_COMPANY else "Consulting Revenue"
 
 
 def init_db():
@@ -395,10 +439,10 @@ def mark_invoice_paid(iid: int, date: str = None):
     if balance > 0.004:
         # Best-guess category — the dashboard's inline category dropdown lets you
         # correct this per-transaction (e.g. to Workshop Revenue) in one click.
-        category_code("Course Revenue", "in")
+        category_code(invoice_category(), "in")
         tx_id = insert_transaction(
             date=date or inv["date"], description=desc,
-            tx_type="in", category="Course Revenue", amount=balance,
+            tx_type="in", category=invoice_category(), amount=balance,
             payer_payee=inv["contact"],
         )
     result = get_invoice(iid)
@@ -462,11 +506,11 @@ def record_invoice_deposit(iid: int, amount: float, date: str, post: bool = True
         )
     tx_id = None
     if post:
-        category_code("Course Revenue", "in")
+        category_code(invoice_category(), "in")
         tx_id = insert_transaction(
             date=date or inv["date"],
             description=f"Deposit — Invoice {inv['number']} — {inv['contact']}" + (f" ({note})" if note else ""),
-            tx_type="in", category="Course Revenue", amount=amount, payer_payee=inv["contact"],
+            tx_type="in", category=invoice_category(), amount=amount, payer_payee=inv["contact"],
         )
     result = get_invoice(iid)
     result["_transaction_id"] = tx_id
@@ -545,31 +589,31 @@ def is_empty() -> bool:
 # --- users -------------------------------------------------------------
 
 def user_count() -> int:
-    with get_conn() as conn:
+    with get_conn(main=True) as conn:
         return conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
 
 
 def get_user(username: str):
-    with get_conn() as conn:
+    with get_conn(main=True) as conn:
         r = conn.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (username,)).fetchone()
         return dict(r) if r else None
 
 
 def get_user_by_id(uid: int):
-    with get_conn() as conn:
+    with get_conn(main=True) as conn:
         r = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
         return dict(r) if r else None
 
 
 def list_users() -> list:
-    with get_conn() as conn:
+    with get_conn(main=True) as conn:
         return [dict(r) for r in conn.execute(
             "SELECT id, username, role, active, created_at FROM users ORDER BY username COLLATE NOCASE"
         )]
 
 
 def create_user(username: str, salt: str, hash_hex: str, role: str) -> int:
-    with get_conn() as conn:
+    with get_conn(main=True) as conn:
         cur = conn.execute(
             "INSERT INTO users(username, salt, hash, role, active) VALUES (?, ?, ?, ?, 1)",
             (username.strip(), salt, hash_hex, role),
@@ -578,7 +622,7 @@ def create_user(username: str, salt: str, hash_hex: str, role: str) -> int:
 
 
 def set_user_password(uid: int, salt: str, hash_hex: str):
-    with get_conn() as conn:
+    with get_conn(main=True) as conn:
         conn.execute("UPDATE users SET salt = ?, hash = ? WHERE id = ?", (salt, hash_hex, uid))
 
 
@@ -591,23 +635,22 @@ def update_user(uid: int, *, role: str = None, active: bool = None):
     if not sets:
         return
     params.append(uid)
-    with get_conn() as conn:
+    with get_conn(main=True) as conn:
         conn.execute(f"UPDATE users SET {', '.join(sets)} WHERE id = ?", params)
 
 
 def delete_user(uid: int):
-    with get_conn() as conn:
+    with get_conn(main=True) as conn:
         conn.execute("DELETE FROM users WHERE id = ?", (uid,))
+        conn.execute("DELETE FROM company_access WHERE user_id = ?", (uid,))
 
 
 def count_active_directors(exclude_id: int = None) -> int:
-    q = "SELECT COUNT(*) AS c FROM users WHERE role = 'director' AND active = 1"
-    params = ()
-    if exclude_id is not None:
-        q += " AND id != ?"
-        params = (exclude_id,)
-    with get_conn() as conn:
-        return conn.execute(q, params).fetchone()["c"]
+    """Directors who can manage accounts: active, and not limited to some companies."""
+    q = ("SELECT COUNT(*) AS c FROM users WHERE role = 'director' AND active = 1 AND id != ? AND "
+         "(SELECT COUNT(*) FROM company_access WHERE user_id = users.id) IN (0, ?)")
+    with get_conn(main=True) as conn:
+        return conn.execute(q, (exclude_id or 0, len(COMPANY_KEYS))).fetchone()["c"]
 
 
 def next_counter(name: str) -> int:
@@ -626,7 +669,7 @@ def next_document_number(prefix: str) -> str:
     matching the business's real historical numbering (INV-159, RCP-156,
     QUO-111, ...), not artificially padded to 4 digits."""
     n = next_counter(prefix)
-    return f"{prefix}-{n:03d}"
+    return f"{NUMBER_PREFIX.get(current_company(), '')}{prefix}-{n:03d}"
 
 
 def category_code(category: str, tx_type: str) -> str:

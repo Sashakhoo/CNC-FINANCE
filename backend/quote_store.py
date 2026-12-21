@@ -22,6 +22,7 @@ import json
 import re
 from datetime import date, datetime, timedelta
 
+import companies
 import storage
 
 TYPES = ("standard", "hrdc")
@@ -228,6 +229,14 @@ SEED_PROGRAMMES = [
 ]
 
 
+# Another company starts with none of the main company's training-provider
+# registration, trainers, class prices or terms.
+OTHER_COMPANY_DEFAULTS = {
+    "tp_name": "", "tp_number": "", "tp_valid_from": "", "tp_valid_to": "", "tp_certificate_ref": "",
+    "trainers": [], "tier_note": "", "payment_terms": "",
+}
+
+
 # --- schema ------------------------------------------------------------------
 
 def init_db():
@@ -327,6 +336,8 @@ def init_db():
                 fixed = json.dumps(sessions)
                 conn.execute("UPDATE hrdc_programmes SET sessions_json = ? WHERE id = ?", (fixed, row["id"]))
             conn.execute("INSERT OR REPLACE INTO quote_settings(key, value) VALUES ('_migrated_python_times_2026_11', 'true')")
+        if not companies.is_main():
+            return                               # starts with an empty catalogue
         if conn.execute("SELECT COUNT(*) AS c FROM quote_courses").fetchone()["c"] == 0:
             for i, (name, price, unit, note, tiered, sessions) in enumerate(SEED_COURSES):
                 conn.execute("INSERT INTO quote_courses(name, default_price, price_unit, group_note, tiered, "
@@ -343,6 +354,8 @@ def init_db():
 
 def get_settings() -> dict:
     out = json.loads(json.dumps(DEFAULT_SETTINGS))
+    if not companies.is_main():
+        out.update(json.loads(json.dumps(OTHER_COMPANY_DEFAULTS)))
     with storage.get_conn() as conn:
         for r in conn.execute("SELECT key, value FROM quote_settings WHERE key NOT LIKE '\\_%' ESCAPE '\\'"):
             try:

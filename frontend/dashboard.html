@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#10372A">
 <title>CNC Finance</title>
 <script src="/assets/theme.js"></script>
+<script src="/assets/company.js"></script>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/assets/favicon.png">
 <script src="/assets/dino.js"></script>
@@ -88,6 +89,7 @@
 <nav class="side" aria-label="Main">
   <div class="brand"><div class="brand-mark"><img src="/assets/logo-icon-light.png" alt="codencode"></div>
     <div><div class="brand-name">CNC <em>FINANCE</em></div><div class="brand-tag">Executive Treasury</div></div></div>
+  <div class="co-switch" data-company hidden></div>
   <div class="nav-group"><div class="nav-label">Workspace</div>
   <div class="nav-pill active" data-view="dashboard" data-cap="ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
@@ -152,7 +154,7 @@
     <span>Docs</span>
   </div>
   </div>
-  <div class="side-foot"><b>Code N Code Solution</b>Codencode Academy · CNC Intelligence
+  <div class="side-foot"><b id="co-foot"></b><span id="co-foot-sub"></span>
     <button class="only-phone" onclick="openPwModal()">Change password</button></div>
 </nav>
 <div class="nav-scrim"></div>
@@ -171,7 +173,7 @@
     </div>
   </div>
   <div class="page-head">
-    <div><div class="eyebrow">Executive finance</div><h1 id="page-title">Financial overview</h1><div class="sub">Code N Code Solution · Maybank 551276106077</div></div>
+    <div><div class="eyebrow">Executive finance</div><h1 id="page-title">Financial overview</h1><div class="sub" id="co-sub"></div></div>
     <div class="period" data-cap="ledger">Reporting period<b id="period-label">—</b></div>
   </div>
 
@@ -514,6 +516,19 @@
 
     <!-- TAX & ZAKAT -->
     <div class="view" id="view-tax">
+      <div class="card" id="tax-partnership" hidden>
+        <div class="panel-head"><span class="panel-title">Profit split by partner</span><span class="top-note" id="pt-year-note"></span></div>
+        <form class="inline" onsubmit="return false;">
+          <div class="field"><label for="pt-year">Year of Assessment</label><select id="pt-year" onchange="render()"></select></div>
+        </form>
+        <div id="pt-steps"></div>
+        <div class="table-wrap" style="margin-top:18px;"><table style="min-width:0;">
+          <thead><tr><th>Partner</th><th style="text-align:right;">Share</th><th style="text-align:right;">Share of profit</th></tr></thead>
+          <tbody id="pt-rows"></tbody>
+        </table></div>
+        <div class="empty-note" style="margin-top:10px;">A partnership doesn't pay income tax itself: it files Form P, and each partner reports their share on their own Form B. Withdrawals aren't a business expense. Change the shares on the Company page. Estimate only; confirm with your accountant.</div>
+      </div>
+      <div id="tax-sole">
       <div class="card">
         <div class="panel-head"><span class="panel-title">Income Tax (Form B) &amp; Zakat</span><button class="pill-btn dark small" data-cap="transactions" onclick="openFormBWorksheet()">Form B Worksheet</button></div>
         <form class="inline" onsubmit="return false;">
@@ -546,6 +561,7 @@
           <div class="empty-note" style="margin-top:10px;">Owner Withdrawal is added back because drawings aren't a business expense. RM400 rebate applies when chargeable income ≤ RM35,000. Zakat paid comes off the tax itself. Estimate only; confirm on MyTax before filing Form B (due 30 June of the following year).</div>
         </div>
       </div>
+      </div>
       <div class="card" style="margin-top:14px;" data-cap="transactions">
         <div class="panel-head"><span class="panel-title">Tutor Payment Statements</span><span class="top-note" id="tutor-year-note"></span></div>
         <div class="empty-note" style="margin-bottom:8px;">Freelance tutors paid per class get a yearly statement of fees (not an EA form). Totals come from Payroll entries; add each tutor's IC and address once and every statement picks them up.</div>
@@ -577,45 +593,8 @@
 
     <!-- COMPANY / COVER PAGE -->
     <div class="view" id="view-company">
-      <div class="bento">
-        <div class="card dark c-12" style="display:flex; align-items:center; gap:20px;">
-          <div style="width:64px;height:64px;border-radius:4px; border:1px solid var(--gold); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><img src="/assets/logo-icon-light.png" alt="codencode" style="width:40px;height:40px;object-fit:contain;"></div>
-          <div>
-            <div style="font-family:var(--font-display); font-size:22px; font-weight:500;">CODE N CODE SOLUTION</div>
-            <div style="font-size:12.5px; opacity:0.7; margin-top:4px;">Registration No. 202603072017 (AS0511861-M) · Sole Proprietorship</div>
-          </div>
-          <div class="tag" style="margin-left:auto; background:rgba(201,171,115,.16); color:#EBD6A6;">Active</div>
-        </div>
-
-        <div class="card c-6">
-          <div class="panel-head"><span class="panel-title">Business Information</span></div>
-          <div class="line-row"><span>Business Name</span><span class="amt" style="font-weight:600;">CODE N CODE SOLUTION</span></div>
-          <div class="line-row"><span>Registration No.</span><span class="amt">202603072017 (AS0511861-M)</span></div>
-          <div class="line-row"><span>Business Type</span><span class="amt">Sole Proprietorship</span></div>
-          <div class="line-row"><span>Nature of Business</span><span class="amt">Education in Computer Knowledge</span></div>
-          <div class="line-row"><span>Branches</span><span class="amt">None registered</span></div>
-        </div>
-
-        <div class="card c-6">
-          <div class="panel-head"><span class="panel-title">Registration Timeline</span></div>
-          <div class="line-row"><span>Business Commenced</span><span class="amt">14 Mar 2026</span></div>
-          <div class="line-row"><span>Date Registered</span><span class="amt">16 Mar 2026</span></div>
-          <div class="line-row"><span>Registration Expires</span><span class="amt">15 Mar 2027</span></div>
-          <div class="line-row"><span>Last Amended</span><span class="amt">01 Jul 2026</span></div>
-          <div class="line-row total"><span>Status</span><span class="amt">Active</span></div>
-        </div>
-
-        <div class="card c-12">
-          <div class="panel-head"><span class="panel-title">Registered Business Address</span></div>
-          <div style="font-size:13.5px; line-height:1.6;">
-            1st Floor – Room 16, 117,<br>
-            Jalan Mutiara Emas 10/19,<br>
-            Taman Mount Austin,<br>
-            81100 Johor Bahru, Johor, Malaysia
-          </div>
-          <div class="top-note" style="margin-top:14px;">Sourced from SSM (Suruhanjaya Syarikat Malaysia) business registration extract. This address and registration number now appear on all generated receipts and vouchers.</div>
-        </div>
-      </div>
+      <div id="company-view"></div>
+      <form class="card" id="company-form" hidden onsubmit="return saveCompany(event)"></form>
     </div>
 
     <!-- TEAM / USER ACCOUNTS (director only) -->
@@ -628,7 +607,7 @@
           <button class="pill-btn dark" type="submit">＋ Add User</button>
         </form>
         <div class="panel-head"><span class="panel-title">Accounts</span><span class="top-note">Director sees all &amp; manages users · Admin handles invoices, quotations &amp; receipts, and can't see balances, revenue or reports</span></div>
-        <table><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="usr-body"></tbody></table>
+        <table><thead><tr><th>Username</th><th>Role</th><th>Companies</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="usr-body"></tbody></table>
       </div>
     </div>
 
@@ -701,6 +680,8 @@ async function api(path, opts){
   return res.status === 204 ? null : res.json();
 }
 
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let COMPANY = null;           // this tab's company: letterhead details, bank, partners
 let transactions = [];
 let contacts = [];
 let invoices = [];
@@ -716,7 +697,9 @@ let currentPayrollRun = null;
 let stateGen = 0;
 
 async function loadState(){
-  const s = await api('/state');
+  const [s, co] = await Promise.all([api('/state'), api('/company')]);
+  COMPANY = co;
+  renderCompany();
   // dashboard uses `desc`; API uses `description`
   transactions = s.transactions.map(t=>({...t, desc: t.description}));
   stateGen++;
@@ -1011,7 +994,9 @@ async function doLogin(e){
     }
     document.getElementById('login-pass').value = '';
     setSetupMode(false);
-    applyUser(await res.json());
+    const user = await res.json();
+    await Company.load();
+    applyUser(user);
     hideLogin();
     await Dino.wrap(loadState(), 'Loading your dashboard…');
   } catch(_){ err.textContent = 'Network error'; }
@@ -1022,6 +1007,93 @@ async function logout(){
   await fetch('/api/logout', {method:'POST', credentials:'same-origin'});
   showLogin();
 }
+
+// --- Company details ----------------------------------------------------
+const CO_FIELDS = [
+  ['name', 'Registered name (printed on documents)'], ['short_name', 'Short name (shown in the menu)'],
+  ['reg_no', 'Registration No.'], ['business_type', 'Business type', ['Sole Proprietorship', 'Partnership', 'Sdn Bhd']],
+  ['nature', 'Nature of business'], ['phone', 'Phone'], ['email', 'Email', 'email'], ['website', 'Website'],
+  ['commenced', 'Business commenced', 'date'], ['registered', 'Date registered', 'date'], ['expires', 'Registration expires', 'date'],
+  ['bank_name', 'Bank'], ['bank_account_name', 'Bank account name'], ['bank_account_no', 'Bank account no.'],
+];
+function renderCompany(){
+  const c = COMPANY, director = currentUser && currentUser.role === 'director';
+  const day = d => d ? new Date(d + 'T00:00').toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'}) : '—';
+  const bank = c.bank_account_no ? c.bank_name.charAt(0) + c.bank_name.slice(1).toLowerCase() + ' ' + c.bank_account_no : 'No bank account yet';
+  const row = (k, v) => `<div class="line-row"><span>${k}</span><span class="amt">${esc(v || '—')}</span></div>`;
+  const expired = c.expires && c.expires < new Date().toLocaleDateString('en-CA');
+  document.title = c.short_name + ' · CNC Finance';
+  document.getElementById('co-sub').textContent = c.short_name + ' · ' + bank;
+  document.getElementById('co-foot').textContent = c.short_name;
+  document.getElementById('co-foot-sub').textContent = c.is_main ? 'Codencode Academy · CNC Intelligence' : c.reg_no;
+  document.getElementById('company-form').hidden = true;
+  const view = document.getElementById('company-view'); view.hidden = false;
+  view.innerHTML = `<div class="bento">
+    <div class="card dark c-12" style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:220px;">
+        <div style="font-family:var(--font-display); font-size:22px; font-weight:500;">${esc(c.name)}</div>
+        <div style="font-size:12.5px; opacity:.7; margin-top:4px;">Registration No. ${esc(c.reg_no)} · ${esc(c.business_type)}</div>
+      </div>
+      <div class="tag" style="background:rgba(201,171,115,.16); color:#EBD6A6;">${expired ? 'Registration expired' : 'Active'}</div>
+      ${director ? '<button class="pill-btn small" onclick="editCompany()">Edit details</button>' : ''}
+    </div>
+    <div class="card c-6"><div class="panel-head"><span class="panel-title">Business Information</span></div>
+      ${row('Nature of business', c.nature)}${row('Phone', c.phone)}${row('Email', c.email)}${row('Website', c.website)}</div>
+    <div class="card c-6"><div class="panel-head"><span class="panel-title">Registration Timeline</span></div>
+      ${row('Business commenced', day(c.commenced))}${row('Date registered', day(c.registered))}${row('Registration expires', day(c.expires))}</div>
+    <div class="card c-6"><div class="panel-head"><span class="panel-title">Bank Account</span></div>
+      ${c.bank_account_no ? row('Bank', c.bank_name) + row('Account name', c.bank_account_name) + row('Account no.', c.bank_account_no)
+        : '<div class="empty-note">No bank account yet. Invoices ask customers to contact you for payment details.</div>'}</div>
+    <div class="card c-6"><div class="panel-head"><span class="panel-title">Registered Business Address</span></div>
+      <div style="font-size:13.5px; line-height:1.6; white-space:pre-line;">${esc(c.address || '—')}</div></div>
+    ${c.is_partnership ? `<div class="card c-6"><div class="panel-head"><span class="panel-title">Partners</span></div>
+      ${c.partners.map(p => row(esc(p.name), p.share == null ? ' ' : p.share + '%')).join('') || '<div class="empty-note">No partners added yet.</div>'}</div>` : ''}
+    <div class="card c-6"><div class="panel-head"><span class="panel-title">Logo on documents</span></div>
+      <div class="co-logo">${c.logo_uri ? `<img src="${esc(c.logo_uri)}" alt="Logo printed on ${esc(c.short_name)} documents">` : ''}</div>
+      ${director ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
+        <label class="pill-btn small" style="cursor:pointer;">Upload logo<input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" onchange="uploadLogo(this)"></label>
+        ${c.has_logo ? '<button class="pill-btn small" onclick="resetLogo()">Use the codencode logo</button>' : ''}</div>` : ''}</div>
+  </div>
+  <div class="top-note" style="margin-top:14px;">These details are printed on this company's receipts, vouchers, invoices and quotations.</div>`;
+}
+const partnerRow = (p = {name:'', share:''}) => `<div class="inline co-partner" style="margin-bottom:10px;">
+  <div class="field" style="flex:1;"><label>Partner</label><input class="p-name" value="${esc(p.name)}" maxlength="120"></div>
+  <div class="field"><label>Share (%)</label><input class="p-share" type="number" min="0" max="100" step="0.01" value="${esc(p.share)}" style="width:110px;"></div>
+  <button type="button" class="pill-btn small" onclick="this.closest('.co-partner').remove()">Remove</button></div>`;
+function editCompany(){
+  const c = COMPANY, f = document.getElementById('company-form');
+  const field = ([k, label, type]) => `<div class="field"><label for="co-${k}">${label}</label>${Array.isArray(type)
+    ? `<select id="co-${k}" onchange="togglePartners()">${[...new Set([...type, c[k]])].map(o => `<option ${o === c[k] ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    : `<input id="co-${k}" type="${type || 'text'}" value="${esc(c[k])}" ${['name','short_name','reg_no'].includes(k) ? 'required' : ''}>`}</div>`;
+  f.innerHTML = `<div class="panel-head"><span class="panel-title">Edit company details</span></div>
+    <div class="co-grid">${CO_FIELDS.map(field).join('')}
+      <div class="field co-wide"><label for="co-address">Address (one line per row)</label><textarea id="co-address" rows="5">${esc(c.address)}</textarea></div></div>
+    <div id="co-partners"><div class="panel-head" style="margin-top:20px;"><span class="panel-title">Partners</span><span class="top-note">Shares must add up to 100%</span></div>
+      <div id="co-partner-rows">${c.partners.map(partnerRow).join('')}</div>
+      <button type="button" class="pill-btn small" onclick="document.getElementById('co-partner-rows').insertAdjacentHTML('beforeend', partnerRow())">＋ Add partner</button></div>
+    <div style="display:flex; gap:10px; margin-top:20px;"><button class="pill-btn dark" type="submit">Save</button>
+      <button class="pill-btn" type="button" onclick="renderCompany()">Cancel</button></div>`;
+  document.getElementById('company-view').hidden = true; f.hidden = false;
+  togglePartners(); f.querySelector('input').focus();
+}
+function togglePartners(){
+  document.getElementById('co-partners').hidden = document.getElementById('co-business_type').value !== 'Partnership';
+}
+async function applyCompany(c){ COMPANY = c; await Company.load(); renderCompany(); render(); }
+async function saveCompany(e){
+  e.preventDefault();
+  const body = {address: document.getElementById('co-address').value};
+  CO_FIELDS.forEach(([k]) => { body[k] = document.getElementById('co-' + k).value; });
+  body.partners = body.business_type !== 'Partnership' ? COMPANY.partners : [...document.querySelectorAll('.co-partner')].map(r => ({
+    name: r.querySelector('.p-name').value, share: parseFloat(r.querySelector('.p-share').value) || 0}));
+  await applyCompany(await api('/company', {method:'PUT', body: JSON.stringify(body)}));
+  return false;
+}
+async function uploadLogo(inp){
+  if(!inp.files[0]) return;
+  await applyCompany(await api('/company/logo', {method:'PUT', body: inp.files[0], headers:{'Content-Type':'application/octet-stream'}}));
+}
+async function resetLogo(){ await applyCompany(await api('/company/logo', {method:'DELETE'})); }
 
 // --- Team / user accounts (director only) -----------------------------
 let users = [];
@@ -1042,6 +1114,7 @@ function renderUsers(){
         <option value="director" ${u.role==='director'?'selected':''}>director</option>
         <option value="viewer" ${u.role==='viewer'?'selected':''}>viewer</option>
       </select></td>
+      <td>${Company.list.map(c => `<label class="co-check"><input type="checkbox" value="${esc(c.key)}" ${u.companies.includes(c.key)?'checked':''} ${self?'disabled':''} onchange="setUserCompanies(${u.id}, this)"> ${esc(c.short_name)}</label>`).join('')}</td>
       <td><span class="tag ${u.active?'paid':'overdue'}">${u.active?'ACTIVE':'DISABLED'}</span></td>
       <td class="mono" style="color:var(--dim);">${(u.created_at||'').slice(0,10)}</td>
       <td class="acts">
@@ -1049,7 +1122,7 @@ function renderUsers(){
         ${self ? '' : `<button class="pill-btn small" onclick="patchUser(${u.id},{active:${u.active?0:1}})">${u.active?'Disable':'Enable'}</button>
         <button class="pill-btn danger small" onclick="deleteUser(${u.id},'${u.username}')">Delete</button>`}
       </td></tr>`;
-  }).join('') || '<tr><td colspan="5" class="empty-note">No users.</td></tr>';
+  }).join('') || '<tr><td colspan="6" class="empty-note">No users.</td></tr>';
 }
 async function addUser(e){
   e.preventDefault();
@@ -1062,6 +1135,11 @@ async function addUser(e){
   e.target.reset();
   await loadUsers();
   return false;
+}
+async function setUserCompanies(id, box){
+  const keys = [...box.closest('td').querySelectorAll('input:checked')].map(i => i.value);
+  if(!keys.length){ box.checked = true; infoDialog('Each account needs at least one company. To stop someone signing in, use Disable.'); return; }
+  try { await patchUser(id, {companies: keys}); } catch(_){ await loadUsers(); }
 }
 async function patchUser(id, patch){
   await api('/users/' + id, {method:'PATCH', body: JSON.stringify(patch)});
@@ -1659,7 +1737,41 @@ function saveTaxInputs(){
   } catch(e) {}
 }
 
+function renderPartnership(){
+  const sel = document.getElementById('pt-year');
+  const thisYear = String(new Date().getFullYear());
+  const years = [...new Set(transactions.map(x => String(x.date).slice(0,4)).concat(thisYear))].sort().reverse();
+  const chosen = years.includes(sel.value) ? sel.value : thisYear;
+  sel.innerHTML = years.map(y => `<option value="${y}">YA ${y}</option>`).join('');
+  sel.value = chosen;
+  const tx = transactions.filter(x => String(x.date).startsWith(chosen) && x.category !== 'Capital Introduced' && !isLoanCategory(x.category));
+  const sum = f => tx.filter(f).reduce((s,x) => s + Number(x.amount), 0);
+  const revenue = sum(x => x.type === 'in');
+  const drawings = sum(x => x.type === 'out' && x.category === 'Owner Withdrawal');
+  const expenses = sum(x => x.type === 'out') - drawings;
+  const profit = revenue - expenses;
+  const money = n => (n < 0 ? '−' : '') + 'RM ' + Math.abs(Number(n)).toLocaleString('en-MY',{minimumFractionDigits:2, maximumFractionDigits:2});
+  const row = (label, val, cls='') => `<div class="line-row ${cls}"><span>${label}</span><span class="amt">${val}</span></div>`;
+  document.getElementById('pt-year-note').textContent = `1 Jan – 31 Dec ${chosen}`;
+  document.getElementById('pt-steps').innerHTML = row('Revenue', money(revenue)) + row('Less expenses', money(-expenses)) +
+    row(profit < 0 ? 'Loss to share' : 'Profit to share', money(profit), 'total') +
+    (drawings ? row('Partners\' withdrawals (not an expense)', money(drawings)) : '');
+  // Round to the sen; the last partner takes any odd sen so the split adds up.
+  let left = Math.round(profit * 100);
+  const total = left;
+  document.getElementById('pt-rows').innerHTML = COMPANY.partners.map((p, i, all) => {
+    const cut = i === all.length - 1 ? left : Math.round(total * p.share / 100);
+    left -= cut;
+    return `<tr><td>${esc(p.name)}</td><td class="amt" style="text-align:right;">${p.share}%</td><td class="amt" style="text-align:right;">${money(cut / 100)}</td></tr>`;
+  }).join('') || '<tr><td colspan="3" class="empty-note">Add the partners and their shares on the Company page.</td></tr>';
+  maybeLoadTutors(chosen);
+}
+
 function renderTax(){
+  const partnership = !!COMPANY && COMPANY.is_partnership;
+  document.getElementById('tax-partnership').hidden = !partnership;
+  document.getElementById('tax-sole').hidden = partnership;
+  if(partnership) return renderPartnership();
   restoreTaxInputs();
   const sel = document.getElementById('tax-year');
   const thisYear = String(new Date().getFullYear());
@@ -2184,6 +2296,7 @@ document.querySelectorAll('table').forEach(t=>{
 (async function init(){
   Dino.show('Loading your dashboard…', 0);
   try {
+    await Company.load();
     const res = await fetch('/api/me', {credentials:'same-origin'});
     if(res.ok){ applyUser(await res.json()); await loadState(); Dino.hide(true); return; }
   } catch(_){}
