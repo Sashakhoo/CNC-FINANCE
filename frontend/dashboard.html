@@ -183,7 +183,7 @@
   .lock-btn{background:var(--panel); border:1px solid var(--line); border-radius:100px; padding:9px 16px; font-size:12px; font-weight:600; box-shadow:var(--shadow); color:var(--ink-2); display:flex; align-items:center; gap:6px;}
   .lock-btn.unlocked{background:var(--lime); color:var(--lime-ink); border:none;}
   .cap-denied{opacity:0.4; pointer-events:none;}
-  .nav-pill.cap-denied, [data-cap="ledger"].cap-denied{display:none !important;}
+  .nav-pill.cap-denied, [data-cap="ledger"].cap-denied, .cap-hide.cap-denied{display:none !important;}
   .lock-banner{font-size:11.5px; color:var(--dim); background:var(--bg); border-radius:100px; padding:6px 14px; display:inline-block; margin-bottom:14px;}
 
   /* Trial balance */
@@ -328,9 +328,9 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8M12 8v8"/></svg>
     <span>Assets</span>
   </div>
-  <div class="nav-pill" data-view="payroll" data-cap="payroll">
+  <div class="nav-pill" data-view="payroll" data-cap="teachers">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="9" r="3"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 4h6v6M16 10 22 4"/></svg>
-    <span>Payroll</span>
+    <span id="payroll-nav-label">Payroll</span>
   </div>
   <div class="nav-pill" data-view="tax" data-cap="ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-4Z"/></svg>
@@ -630,8 +630,8 @@
     <div class="view" id="view-payroll">
       <div class="bento">
         <div class="card c-12">
-          <div class="panel-head"><span class="panel-title">Teachers</span><span class="top-note">Freelance/contract teachers have no statutory deductions; Employees get EPF/SOCSO/EIS computed automatically (approximated — verify against the official KWSP/PERKESO tables before relying on exact ringgit amounts)</span></div>
-          <form class="inline" data-cap="payroll" onsubmit="return addTeacher(event)">
+          <div class="panel-head"><span class="panel-title">Teachers</span><span class="top-note cap-hide" data-cap="payroll">Freelance/contract teachers have no statutory deductions; Employees get EPF/SOCSO/EIS computed automatically (approximated — verify against the official KWSP/PERKESO tables before relying on exact ringgit amounts)</span></div>
+          <form class="inline cap-hide" data-cap="payroll" onsubmit="return addTeacher(event)">
             <div class="field"><label>Name</label><input type="text" id="pr-t-name" required style="min-width:160px;"></div>
             <div class="field"><label>Phone</label><input type="text" id="pr-t-phone" placeholder="optional"></div>
             <div class="field"><label>Email</label><input type="email" id="pr-t-email" placeholder="optional"></div>
@@ -653,10 +653,10 @@
             <div class="field" id="pr-t-socso-field" style="display:none;"><label>SOCSO No.</label><input type="text" id="pr-t-socso" placeholder="optional"></div>
             <button class="pill-btn dark" type="submit">＋ Add Teacher</button>
           </form>
-          <table><thead><tr><th>Name</th><th>Type</th><th style="text-align:right;">Rate</th><th>Contact</th><th></th></tr></thead><tbody id="pr-teachers-body"></tbody></table>
+          <table><thead><tr><th>Name</th><th>Type</th><th class="cap-hide" data-cap="payroll" style="text-align:right;">Rate</th><th>Contact</th><th></th></tr></thead><tbody id="pr-teachers-body"></tbody></table>
         </div>
 
-        <div class="card c-12">
+        <div class="card c-12 cap-hide" data-cap="payroll">
           <div class="panel-head"><span class="panel-title">Payroll Runs</span></div>
           <form class="inline" data-cap="payroll" onsubmit="return addPayrollRun(event)">
             <div class="field"><label>Period</label><input type="text" id="pr-run-label" placeholder="e.g. September 2026" required style="min-width:200px;"></div>
@@ -1133,7 +1133,8 @@ function switchView(name){
   document.querySelector('.nav-pill[data-view="'+name+'"]').classList.add('active');
   const titles = {dashboard:'Good morning, Natasya', cico:'Cash In & Out', invoice:'Invoice & Receipt', contacts:'Debtor & Creditor', financials:'Financial Statements', performance:'Performance & Trends', assets:'Assets', payroll:'Payroll', tax:'Tax & Zakat', notes:'Notes', company:'Company Profile', team:'Team & Access'};
   if(name === 'team') loadUsers();
-  if(name === 'payroll') loadPayrollRuns();
+  const seesPayroll = !!currentUser && (currentUser.caps || []).includes('payroll');
+  if(name === 'payroll'){ if(seesPayroll) loadPayrollRuns(); else titles.payroll = 'Teachers'; }
   document.getElementById('page-title').textContent = titles[name];
 }
 document.querySelectorAll('.nav-pill').forEach(item=>{
@@ -1201,6 +1202,7 @@ function applyUser(u){
     const role = u.role ? ' · ' + u.role : '';
     btn.textContent = '⎋ ' + u.username + role + ' · Log out';
   }
+  document.getElementById('payroll-nav-label').textContent = u && !(u.caps || []).includes('payroll') ? 'Teachers' : 'Payroll';
   gate();
   // No ledger access: the Home totals are off limits, so start on Invoices.
   const active = document.querySelector('.nav-pill.active');
@@ -1747,10 +1749,10 @@ function renderTeachers(){
   document.getElementById('pr-teachers-body').innerHTML = teachers.length ? teachers.map(t=>`
     <tr><td>${t.name}</td>
     <td><span class="tag">${t.employment_type === 'employee' ? 'Employee' : 'Freelance'}</span></td>
-    <td style="text-align:right;" class="amt">${fmt(t.rate)} / ${t.rate_type.replace('_',' ')}</td>
+    <td style="text-align:right;" class="amt cap-hide" data-cap="payroll">${t.rate_type ? fmt(t.rate) + ' / ' + t.rate_type.replace('_',' ') : ''}</td>
     <td class="empty-note">${[t.email, t.phone].filter(Boolean).join(' · ') || '—'}</td>
-    <td><button class="pill-btn danger small" data-cap="payroll" onclick="deleteTeacher(${t.id})">Delete</button></td></tr>`).join('')
-    : `<tr><td colspan="5" class="empty-note">No teachers yet — add one above.</td></tr>`;
+    <td><button class="pill-btn danger small cap-hide" data-cap="payroll" onclick="deleteTeacher(${t.id})">Delete</button></td></tr>`).join('')
+    : `<tr><td colspan="5" class="empty-note">No teachers yet.</td></tr>`;
   gate();
 }
 

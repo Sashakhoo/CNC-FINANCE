@@ -6,7 +6,8 @@ from the dashboard (Team screen). Roles:
 
   - director : sees everything, edits everything, manages accounts
   - admin    : invoices and quotations (create, update, mark paid) and their
-               documents (invoice PDFs, receipts for invoice payments); can
+               documents (invoice PDFs, receipts for invoice payments); views
+               contacts and teachers, without balances or pay rates; can
                stamp documents in the Document Centre. Never sees the ledger
                or company totals (cash balance, revenue, P&L, tax, assets)
   - viewer   : Document Centre only - open completed stamped documents and
@@ -42,16 +43,17 @@ MAX_AGE = int(os.environ.get("SESSION_MAX_AGE_SECONDS", 60 * 60 * 24 * 7))  # 7 
 
 # "finance" = may use the Finance app (invoices, quotations, contact details).
 # "ledger" = may see transactions, balances and company totals (director only,
-# via "*"). "stamp" = may upload and stamp documents
+# via "*"). "teachers" = may view the teacher list (pay and payroll runs need
+# "payroll"). "stamp" = may upload and stamp documents
 # in the Document Centre. "stamp_admin" = manage stamps, settings, audit
 # trail and voiding (director only, via "*").
 ROLE_CAPS = {
     "director": {"*"},
-    "admin": {"finance", "invoices", "documents", "stamp", "crm"},
+    "admin": {"finance", "invoices", "documents", "stamp", "crm", "teachers"},
     "viewer": {"stamp_view"},
 }
 ALL_CAPS = ["finance", "ledger", "transactions", "contacts", "invoices", "assets", "notes", "documents",
-            "users", "payroll", "stamp", "stamp_admin", "stamp_view", "crm"]
+            "users", "payroll", "teachers", "stamp", "stamp_admin", "stamp_view", "crm"]
 
 # e.g. ".codencode.my" so one sign-in covers main. and sales.; unset = host-only.
 COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN", "").strip() or None

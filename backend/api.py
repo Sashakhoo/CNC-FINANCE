@@ -226,11 +226,22 @@ def remove_user(uid: int, request: Request, me: dict = Depends(auth.require_auth
 # --- aggregate state (one call the dashboard loads on startup) ----------
 
 def _contacts_for(user: dict) -> list:
-    """Contacts, without balances or creditors unless the user may see the ledger."""
+    """Contacts, without balances unless the user may see the ledger."""
     contacts = storage.list_contacts()
     if auth.can(user["role"], "ledger"):
         return contacts
-    return [{k: v for k, v in c.items() if k != "balance"} for c in contacts if c["type"] == "debtor"]
+    return [{k: v for k, v in c.items() if k != "balance"} for c in contacts]
+
+
+TEACHER_PUBLIC = ("id", "name", "phone", "email", "employment_type", "active")
+
+
+def _teachers_for(user: dict) -> list:
+    """Teachers, without pay rates or EPF/SOCSO numbers unless the user runs payroll."""
+    teachers = storage.list_teachers()
+    if auth.can(user["role"], "payroll"):
+        return teachers
+    return [{k: t[k] for k in TEACHER_PUBLIC} for t in teachers]
 
 
 @router.get("/state")
@@ -240,7 +251,8 @@ def state(user: dict = Depends(auth.require_finance)):
         # leave every figure readable in the response.
         payments = storage.invoice_payments()
         return {
-            "transactions": [], "assets": [], "teachers": [], "category_codes": {}, "notes": None,
+            "transactions": [], "assets": [], "category_codes": {}, "notes": None,
+            "teachers": _teachers_for(user),
             "contacts": _contacts_for(user),
             "invoices": [{**i, "payments": payments.get(i["number"], [])} for i in storage.list_invoices()],
             "quotations": quote_store.list_quotations(),
@@ -542,7 +554,8 @@ def remove_asset(aid: int):
 
 # --- payroll --------------------------------------------------------
 # Salary data is sensitive, so every route here requires the "payroll" cap
-# (director-only by default — see auth.ROLE_CAPS), unlike e.g. /assets.
+# (director-only by default — see auth.ROLE_CAPS). The one exception is the
+# teacher list, which admins can read without the pay fields.
 
 class TeacherIn(BaseModel):
     name: str
@@ -555,9 +568,9 @@ class TeacherIn(BaseModel):
     socso_no: str = ""
 
 
-@router.get("/teachers", dependencies=[Depends(auth.require_cap("payroll"))])
-def get_teachers():
-    return storage.list_teachers()
+@router.get("/teachers")
+def get_teachers(user: dict = Depends(auth.require_cap("teachers"))):
+    return _teachers_for(user)
 
 
 @router.post("/teachers", dependencies=[Depends(auth.require_cap("payroll"))])
