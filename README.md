@@ -3,7 +3,7 @@
 Bookkeeping system for Code N Code Solution (Codencode). One FastAPI app
 serves three things off one SQLite database:
 
-- **Dashboard** (`/`) — the bento-grid UI, now wired to a real JSON API
+- **Dashboard** (`/`) — the finance UI, wired to a real JSON API
 - **JSON API** (`/api/*`) — CRUD for transactions, contacts, invoices,
   assets, notes + PDF document generation
 - **Telegram bot** (`/telegram/webhook`) — parse a message/photo → log → PDF
@@ -16,6 +16,7 @@ so documents from either surface are byte-identical.
 
 ```
 frontend/dashboard.html   single-file dashboard (fetches /api/*)
+frontend/assets/theme.css  shared colours, type and components (light + dark); theme.js switches them
 backend/
   main.py                 FastAPI app: bot webhook + static dashboard + router
   api.py                  JSON API router (/api/*) + PDF endpoints

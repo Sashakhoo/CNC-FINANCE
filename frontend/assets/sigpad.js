@@ -9,34 +9,31 @@
                  'Yellowtail','Mr Dafoe','Herr Von Muellerhoff','Homemade Apple','Caveat','La Belle Aurore','Kaushan Script'];
   const COLORS = ['#4f6ee8','#2c4fa3','#3a2df0','#0000ff','#5c5c5c','#333333','#000000'];
   const CSS = `
-  .sg-ov{position:fixed; inset:0; background:rgba(21,20,26,.55); z-index:300; display:flex; align-items:center; justify-content:center; padding:16px;}
-  .sg{background:#fff; color:#15141a; width:760px; max-width:100%; max-height:calc(100vh - 32px); overflow:auto; border-radius:22px; box-shadow:0 24px 60px rgba(0,0,0,.3); font-family:Inter,system-ui,sans-serif;}
-  .sg-head{display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid #eae6db;}
-  .sg-head h2{font:600 17px 'Space Grotesk',Inter,sans-serif;}
-  .sg-x{width:32px; height:32px; border-radius:100px; border:none; background:#f2efe8; color:#3a3846; font-size:16px; cursor:pointer;}
-  .sg-tabs{display:flex; gap:4px; padding:12px 22px 0; border-bottom:1px solid #eae6db; flex-wrap:wrap; align-items:flex-end;}
-  .sg-tab{border:1px solid transparent; border-bottom:none; background:none; padding:10px 14px; border-radius:12px 12px 0 0; font:600 13px Inter,sans-serif; color:#8b8894; cursor:pointer; display:flex; gap:7px; align-items:center;}
+  .sg-ov{position:fixed; inset:0; background:rgba(9,40,29,.55); z-index:300; display:flex; align-items:center; justify-content:center; padding:16px;}
+  .sg{background:var(--panel,#fff); color:var(--ink,#17392C); width:760px; max-width:100%; max-height:calc(100vh - 32px); overflow:auto; border-radius:10px; box-shadow:0 24px 60px rgba(0,0,0,.3); font-family:Inter,system-ui,sans-serif;}
+  .sg-head{display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid var(--line,#DCE3D8);}
+  .sg-head h2{font:500 20px var(--font-display,Georgia,serif);}
+  .sg-x{width:32px; height:32px; border-radius:6px; border:none; background:var(--sage,#E3ECE2); color:var(--ink-2,#2E4C3F); font-size:16px; cursor:pointer;}
+  .sg-tabs{display:flex; gap:4px; padding:12px 22px 0; border-bottom:1px solid var(--line,#DCE3D8); flex-wrap:wrap; align-items:flex-end;}
+  .sg-tab{border:1px solid transparent; border-bottom:none; background:none; padding:10px 14px; border-radius:12px 12px 0 0; font:600 13px Inter,sans-serif; color:var(--dim,#65746A); cursor:pointer; display:flex; gap:7px; align-items:center;}
   .sg-tab svg{width:17px; height:17px;}
-  .sg-tab.on{color:#15141a; border-color:#eae6db; background:#fff; margin-bottom:-1px;}
+  .sg-tab.on{color:var(--ink,#17392C); border-color:var(--line,#DCE3D8); background:var(--panel,#fff); margin-bottom:-1px;}
   .sg-save{margin-left:auto; display:flex; gap:7px; align-items:center; font-size:12.5px; font-weight:600; padding-bottom:10px;}
   .sg-body{padding:20px 22px;}
-  .sg-in{width:100%; max-width:420px; display:block; margin:0 auto 14px; background:#f2efe8; border:1px solid #eae6db; border-radius:10px; padding:11px 13px; font-size:15px;}
+  .sg-in{width:100%; max-width:420px; display:block; margin:0 auto 14px; background:var(--field,#fff); color:inherit; border:1px solid var(--line,#DCE3D8); border-radius:10px; padding:11px 13px; font-size:15px;}
   .sg-colors{display:flex; gap:10px; justify-content:center; margin-bottom:16px;}
-  .sg-c{width:26px; height:26px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px #d6d0c0; cursor:pointer;}
-  .sg-c.on{box-shadow:0 0 0 2px #15141a;}
+  .sg-c{width:26px; height:26px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px var(--line-2,#C6D1C2); cursor:pointer;}
+  .sg-c.on{box-shadow:0 0 0 2px var(--gold-line,#997438);}
   .sg-fonts{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px;}
-  .sg-f{border:1px solid #eae6db; background:#fff; border-radius:12px; padding:10px; height:74px; font-size:30px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; line-height:1.4;}
-  .sg-f.on{background:#eef4ff; border-color:#9db6f5;}
-  .sg-pad{width:100%; height:230px; border:1px dashed #cfc8b6; border-radius:14px; touch-action:none; cursor:crosshair; display:block; background:#fff;}
+  .sg-f{border:1px solid var(--line,#DCE3D8); background:#fff; border-radius:12px; padding:10px; height:74px; font-size:30px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; line-height:1.4;}
+  .sg-f.on{background:#F6EDD6; border-color:#997438;}
+  .sg-pad{width:100%; height:230px; border:1px dashed var(--line-2,#C6D1C2); border-radius:14px; touch-action:none; cursor:crosshair; display:block; background:#fff;}
   .sg-row{display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:10px; flex-wrap:wrap;}
-  .sg-prev{min-height:140px; border:1px dashed #cfc8b6; border-radius:14px; display:flex; align-items:center; justify-content:center; padding:12px; background:repeating-conic-gradient(#f6f4ee 0 25%, #fff 0 50%) 0 0/18px 18px;}
+  .sg-prev{min-height:140px; border:1px dashed var(--line-2,#C6D1C2); border-radius:14px; display:flex; align-items:center; justify-content:center; padding:12px; background:repeating-conic-gradient(#f6f4ee 0 25%, #fff 0 50%) 0 0/18px 18px;}
   .sg-prev img{max-width:100%; max-height:200px;}
-  .sg-note{font-size:11.5px; color:#8b8894; text-align:center; margin-top:14px;}
+  .sg-note{font-size:11.5px; color:var(--dim,#65746A); text-align:center; margin-top:14px;}
   .sg-foot{display:flex; justify-content:flex-end; gap:8px; padding:0 22px 20px;}
-  .sg-btn{border-radius:100px; padding:10px 20px; font:600 13px Inter,sans-serif; cursor:pointer; border:1px solid #eae6db; background:#fff; color:#3a3846;}
-  .sg-btn.go{background:#15141a; color:#d7f26d; border:none;}
-  .sg-btn:disabled{opacity:.45; cursor:not-allowed;}
-  .sg-err{color:#a13d20; font-size:12.5px; text-align:center; min-height:18px; margin-top:8px;}
+  .sg-err{color:var(--bad,#97492F); font-size:12.5px; text-align:center; min-height:18px; margin-top:8px;}
   .sg-lbl{display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:600;}
   @media (max-width:560px){ .sg-tab span{display:none;} .sg-f{font-size:24px;} }`;
   const ICON = {
