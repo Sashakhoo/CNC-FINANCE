@@ -7,6 +7,7 @@ the single source of truth the dashboard reads from too — swap this
 module for a Postgres version without touching main.py's logic.
 """
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 
@@ -276,6 +277,19 @@ def _attach_items(inv: dict) -> dict:
 
 def list_invoices():
     return [_attach_items(inv) for inv in _rows("SELECT * FROM invoices ORDER BY date DESC, id DESC")]
+
+
+def invoice_payments() -> dict:
+    """Cash-in entries posted by an invoice's Deposit / Mark Paid, keyed by
+    invoice number, oldest first. Matched on the descriptions written by
+    mark_invoice_paid and record_invoice_deposit."""
+    numbers = {r["number"] for r in _rows("SELECT number FROM invoices")}
+    out = {}
+    for t in _rows("SELECT id, date, description, amount FROM transactions WHERE type = 'in' ORDER BY date, id"):
+        m = re.match(r"(?:Deposit — )?Invoice (\S+) — ", t["description"] or "")
+        if m and m.group(1) in numbers:
+            out.setdefault(m.group(1), []).append({"id": t["id"], "date": t["date"], "amount": t["amount"]})
+    return out
 
 
 def list_assets():

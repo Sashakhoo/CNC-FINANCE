@@ -5,9 +5,11 @@ Accounts live in the `users` table (see storage.py). A director manages them
 from the dashboard (Team screen). Roles:
 
   - director : sees everything, edits everything, manages accounts
-  - admin    : sees everything, can ONLY create invoices and generate
-               documents (receipts / vouchers / invoice PDFs); can stamp
-               documents in the Document Centre
+  - admin    : invoices and quotations (create, update, mark paid) and their
+               documents (invoice PDFs, receipts for invoice payments); views
+               contacts and teachers, without balances or pay rates; can
+               stamp documents in the Document Centre. Never sees the ledger
+               or company totals (cash balance, revenue, P&L, tax, assets)
   - viewer   : Document Centre only - open completed stamped documents and
                verify them. No access to the finance ledger at all.
 
@@ -39,16 +41,19 @@ import storage
 COOKIE_NAME = "cnc_session"
 MAX_AGE = int(os.environ.get("SESSION_MAX_AGE_SECONDS", 60 * 60 * 24 * 7))  # 7 days
 
-# "finance" = may read the ledger. "stamp" = may upload and stamp documents
+# "finance" = may use the Finance app (invoices, quotations, contact details).
+# "ledger" = may see transactions, balances and company totals (director only,
+# via "*"). "teachers" = may view the teacher list (pay and payroll runs need
+# "payroll"). "stamp" = may upload and stamp documents
 # in the Document Centre. "stamp_admin" = manage stamps, settings, audit
 # trail and voiding (director only, via "*").
 ROLE_CAPS = {
     "director": {"*"},
-    "admin": {"finance", "invoices", "documents", "stamp", "crm"},
+    "admin": {"finance", "invoices", "documents", "stamp", "crm", "teachers"},
     "viewer": {"stamp_view"},
 }
-ALL_CAPS = ["finance", "transactions", "contacts", "invoices", "assets", "notes", "documents",
-            "users", "payroll", "stamp", "stamp_admin", "stamp_view", "crm"]
+ALL_CAPS = ["finance", "ledger", "transactions", "contacts", "invoices", "assets", "notes", "documents",
+            "users", "payroll", "teachers", "stamp", "stamp_admin", "stamp_view", "crm"]
 
 # e.g. ".codencode.my" so one sign-in covers main. and sales.; unset = host-only.
 COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN", "").strip() or None
@@ -208,7 +213,8 @@ def require_auth(request: Request) -> dict:
 
 
 def require_finance(request: Request) -> dict:
-    """Read access to the ledger. Document Centre viewers don't have it."""
+    """Read access to invoices and quotations (not the ledger - see the
+    "ledger" cap). Document Centre viewers don't have it."""
     user = require_auth(request)
     if not can(user["role"], "finance"):
         raise HTTPException(status_code=403, detail="Your account can't view finance data")
