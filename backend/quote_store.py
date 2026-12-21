@@ -112,27 +112,6 @@ PY_SESSIONS = [
      "detailed": "open/with, CSV and text files, error handling with try/except, a small end-to-end automation script."},
 ]
 
-WORKPLACE_AI_SESSIONS = [
-    {"title": "What is AI? Demystifying AI for non-technical staff",
-     "simple": "What AI is, what it can and can't do at work.",
-     "detailed": "Generative AI and large language models in plain terms; strengths, limits and typical failure modes."},
-    {"title": "Overview of workplace AI tools",
-     "simple": "A tour of the AI tools people use at work.",
-     "detailed": "ChatGPT, Copilot, Claude and similar tools; choosing the right tool for a task; data-privacy settings."},
-    {"title": "Prompt engineering basics",
-     "simple": "How to ask AI clearly to get useful answers.",
-     "detailed": "Role, context, task and format; examples and constraints; iterating on a prompt; reusable prompt templates."},
-    {"title": "AI for productivity - writing, research and data tasks",
-     "simple": "Hands-on: emails, reports, research and spreadsheets with AI.",
-     "detailed": "Drafting and summarising documents, research workflows, analysing tables, meeting notes to action items."},
-    {"title": "Risks, ethics and responsible AI use at work",
-     "simple": "Using AI safely and responsibly.",
-     "detailed": "Accuracy checks, confidentiality, PDPA considerations, bias, company AI policy and approval flows."},
-    {"title": "Personal AI adoption action plan",
-     "simple": "Plan how you'll use AI in your own job.",
-     "detailed": "Identify tasks to improve, set measurable goals, team rollout steps; assessment and wrap-up."},
-]
-
 # From the approved HRD Corp course outline (programme 10001779590).
 AIW_SESSIONS = [
  {

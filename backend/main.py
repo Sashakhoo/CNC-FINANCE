@@ -9,7 +9,6 @@ vars from .env.example in Railway's dashboard, then run the /set-webhook
 step described in README.md once after deploying.
 """
 import os
-import io
 import re
 from datetime import date as _date
 

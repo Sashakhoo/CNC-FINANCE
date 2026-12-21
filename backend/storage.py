@@ -1037,16 +1037,6 @@ def insert_quotation(fields: dict, items: list, number: str = None) -> int:
         return cur.lastrowid
 
 
-def update_quotation(qid: int, fields: dict, items: list):
-    import json as _json
-    sets = ", ".join(f"{k} = ?" for k in QUOTE_FIELDS)
-    with get_conn() as conn:
-        conn.execute(f"UPDATE quotations SET items_json = ?, {sets} WHERE id = ?",
-                     (_json.dumps(items), *[fields.get(k) if fields.get(k) is not None else
-                                            (0 if k in ("discount_pct", "tax_pct") else "") for k in QUOTE_FIELDS], qid))
-    return get_quotation(qid)
-
-
 def set_quotation_status(qid: int, status: str, invoice_id: int = None):
     with get_conn() as conn:
         if invoice_id is not None:

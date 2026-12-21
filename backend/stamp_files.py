@@ -92,9 +92,3 @@ def get_storage() -> Storage:
     if _storage is None:
         _storage = LocalStorage(storage_root())
     return _storage
-
-
-def reset_storage():
-    """Tests point DB_PATH somewhere new and need a fresh instance."""
-    global _storage
-    _storage = None
