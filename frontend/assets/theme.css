@@ -73,6 +73,19 @@ a{color:var(--good);}
   padding:26px 16px 20px; display:flex; flex-direction:column; align-items:stretch; gap:2px;
   background:linear-gradient(180deg,#10372A,#09281D); border-right:1px solid #1d4a38;}
 .brand{display:flex; align-items:center; gap:13px; padding:0 8px 20px;}
+[hidden]{display:none !important;}
+.sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;}
+label:has(> .sr-only:focus-visible){outline:2px solid var(--good); outline-offset:2px;}
+.co-switch{margin:0 8px 18px; font-size:12.5px;}
+.co-switch b{display:block; color:#EBD6A6; font-weight:600; padding:0 0 2px;}
+.co-switch select{width:100%; background:#10372A; color:#F8F1E1; border:1px solid var(--gold); border-radius:var(--radius-s); padding:9px 10px; font-size:12.5px; font-weight:600; text-overflow:ellipsis;}
+.co-switch select:focus-visible{outline:2px solid #EBD6A6; outline-offset:2px;}
+.co-switch.light{margin:0;} .co-switch.light b{color:var(--gold-text);}
+.co-switch.light select{background:var(--field); color:var(--ink);}
+.co-role{display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:330px; font-size:12.5px; padding:3px 0; white-space:nowrap;}
+.co-role select{min-width:104px;}
+.co-grid{display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(230px,1fr));} .co-wide{grid-column:1/-1;}
+.co-logo{background:#fff; border:1px solid var(--line); border-radius:var(--radius-s); padding:16px; min-height:64px; display:flex; align-items:center;} .co-logo img{max-height:44px; max-width:100%;}
 .brand-mark{width:42px; height:42px; flex-shrink:0; border:1px solid var(--gold); border-radius:4px; background:#10372A; display:flex; align-items:center; justify-content:center; margin:0;}
 .brand-mark img{width:27px; height:27px; object-fit:contain;}
 .brand-name{font-family:var(--font-display); font-size:17px; letter-spacing:.6px; color:#F8F1E1; line-height:1.15; white-space:nowrap;}
@@ -200,6 +213,7 @@ td.amt,td.amt-in,td.amt-out{font-weight:500;}
 
 .line-row{display:flex; justify-content:space-between; gap:16px; padding:11px 0; border-bottom:1px solid var(--line); font-size:13px;}
 .line-row:last-child{border-bottom:none;}
+#company-view .line-row > :first-child{flex-shrink:0;} #company-view .line-row .amt{white-space:normal; text-align:right; overflow-wrap:anywhere;}
 
 /* ---------- charts ---------- */
 .legend{display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--dim);}

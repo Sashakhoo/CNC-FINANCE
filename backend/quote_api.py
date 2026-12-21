@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 import auth
+import companies
 import storage
 import quote_pdf
 import quote_store as qs
@@ -18,9 +19,16 @@ router = APIRouter(prefix="/api")
 
 def _director(request: Request) -> dict:
     user = auth.require_auth(request)
-    if not auth.can(user["role"], "users"):
+    if user["role"] != "director":
         raise HTTPException(403, "Only a director can change quotation settings")
     return user
+
+
+def _check_type(qtype: str):
+    """HRDC quotations rest on the main company's training-provider registration."""
+    if qtype == "hrdc" and not companies.is_main():
+        raise HTTPException(422, "HRDC quotations are only available for "
+                                 + companies.profile(storage.MAIN_COMPANY)["short_name"])
 
 
 class Item(BaseModel):
@@ -92,6 +100,7 @@ def _normalise(body: QuoteBody, qid: int = None, existing: dict = None) -> dict:
         raise HTTPException(422, "Unknown quotation type")
     if body.status not in qs.STATUSES:
         raise HTTPException(422, "Unknown status")
+    _check_type(body.qtype)
     q = body.model_dump()
     q["company"] = (q["company"] or "").strip()
     q["contact"] = q["company"]
@@ -154,7 +163,8 @@ def meta(request: Request):
             "programmes": qs.list_programmes(include_inactive=True), "clients": qs.list_clients(),
             "statuses": qs.STATUSES, "grant_steps": qs.GRANT_STEPS, "grant_schemes": qs.GRANT_SCHEMES,
             "line_kinds": qs.LINE_KINDS, "can_edit": auth.can(user["role"], "invoices"),
-            "is_director": auth.can(user["role"], "users")}
+            "is_director": user["role"] == "director",
+            "hrdc": companies.is_main()}
 
 
 @router.get("/quotes", dependencies=[Depends(auth.require_finance)])
@@ -172,6 +182,7 @@ def get_quote(qid: int):
 
 @router.post("/quotes/preview", dependencies=[Depends(auth.require_finance)])
 def preview(body: QuoteBody):
+    _check_type(body.qtype)
     q = body.model_dump()
     q["contact"] = q["company"]
     try:
@@ -180,7 +191,8 @@ def preview(body: QuoteBody):
         issued = date.today()
     q["date"] = issued.isoformat()
     q["valid_until"] = (issued + timedelta(days=max(1, int(q["validity_days"] or 30)))).isoformat()
-    q["number"] = (q["number"] or "").strip().upper() or f"{qs.PREFIX.get(q['qtype'], 'QUO')}-###"
+    prefix = storage.NUMBER_PREFIX.get(storage.current_company(), "") + qs.PREFIX.get(q["qtype"], "QUO")
+    q["number"] = (q["number"] or "").strip().upper() or f"{prefix}-###"
     q["items"] = [i for i in q["items"] if (i["title"] or "").strip()]
     if q["qtype"] == "hrdc":
         for p in q["hrdc"]["participants"]:
@@ -356,6 +368,7 @@ class ProgrammeBody(BaseModel):
 @router.post("/quotes-admin/programmes")
 def add_programme(body: ProgrammeBody, request: Request):
     _director(request)
+    _check_type("hrdc")
     if body.status not in ("Approved", "Pending", "Returned"):
         raise HTTPException(422, "Status must be Approved, Pending or Returned")
     return qs.save_programme(body.model_dump())
@@ -364,6 +377,7 @@ def add_programme(body: ProgrammeBody, request: Request):
 @router.put("/quotes-admin/programmes/{pid}")
 def edit_programme(pid: int, body: ProgrammeBody, request: Request):
     _director(request)
+    _check_type("hrdc")
     if body.status not in ("Approved", "Pending", "Returned"):
         raise HTTPException(422, "Status must be Approved, Pending or Returned")
     return qs.save_programme(body.model_dump(), pid)

@@ -36,6 +36,7 @@ import time
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from fastapi import Request, HTTPException
 
+import companies
 import storage
 
 COOKIE_NAME = "cnc_session"
@@ -187,7 +188,20 @@ def _token_username(token: str) -> str | None:
         return None
 
 
-def current_user(request: Request) -> dict | None:
+def account(user: dict) -> dict:
+    """What the app needs to know about a signed-in account: its role and
+    capabilities in the company this request is for."""
+    roles = companies.roles_for(user)
+    role = roles.get(storage.current_company(), user["role"])
+    caps = caps_for(role)
+    if not companies.manages_accounts(roles):
+        caps = [c for c in caps if c != "users"]
+    return {"id": user["id"], "username": user["username"], "role": role,
+            "caps": caps, "companies": list(roles)}
+
+
+def session_user(request: Request) -> dict | None:
+    """Who is signed in, whichever company the request is for."""
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         return None
@@ -197,18 +211,25 @@ def current_user(request: Request) -> dict | None:
     user = storage.get_user(name)
     if not user or not user["active"] or not has_access(user["role"]):
         return None
-    return {"id": user["id"], "username": user["username"], "role": user["role"],
-            "caps": caps_for(user["role"])}
+    return account(user)
+
+
+def current_user(request: Request) -> dict | None:
+    """The signed-in user, or None if they may not open this company."""
+    user = session_user(request)
+    return user if user and storage.current_company() in user["companies"] else None
 
 
 def is_authed(request: Request) -> bool:
-    return current_user(request) is not None
+    return session_user(request) is not None
 
 
 def require_auth(request: Request) -> dict:
-    user = current_user(request)
+    user = session_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
+    if storage.current_company() not in user["companies"]:
+        raise HTTPException(status_code=403, detail="Your account can't open this company")
     return user
 
 
@@ -224,7 +245,7 @@ def require_finance(request: Request) -> dict:
 def require_cap(cap: str):
     def dep(request: Request) -> dict:
         user = require_auth(request)
-        if not can(user["role"], cap):
+        if cap not in user["caps"]:
             raise HTTPException(status_code=403, detail=f"Your account can't modify {cap}")
         return user
     return dep

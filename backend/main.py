@@ -23,6 +23,7 @@ import storage
 import seed
 import migrations
 import auth
+import companies
 import gemini_parser
 import pdf_generator
 import lms_sync
@@ -43,6 +44,29 @@ ALLOWED_USER_IDS = {
 }
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+# --- which company a request is for ----------------------------------------
+class CompanyMiddleware:
+    """`?co=<key>` picks the company; without it, the main one. This only
+    selects the books: auth.require_auth checks the account may open them."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        key = Request(scope).query_params.get("co") or storage.MAIN_COMPANY
+        if key not in storage.COMPANY_KEYS:
+            if scope["path"].startswith("/api/"):
+                return await JSONResponse({"detail": "Unknown company"}, status_code=404)(scope, receive, send)
+            key = storage.MAIN_COMPANY
+        with storage.use_company(key):
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(CompanyMiddleware)
 
 
 # --- security headers ------------------------------------------------------
@@ -83,6 +107,7 @@ PENDING_STUDENTS = {}
 @app.on_event("startup")
 def on_startup():
     storage.init_db()
+    companies.init_db()
     quote_store.init_db()
     auth.seed_users()
     if seed.seed_if_empty():
@@ -90,6 +115,15 @@ def on_startup():
     migrations.run_migrations()
     stamp_store.init_db()
     stamp_api.seed_defaults()
+    # The other companies: the same tables in their own file. No historical
+    # ledger, no one-off corrections, no main-company chop or catalogue.
+    for key in storage.COMPANY_KEYS:
+        if key != storage.MAIN_COMPANY:
+            with storage.use_company(key):
+                storage.init_db()
+                quote_store.init_db()
+                stamp_store.init_db()
+                stamp_api.seed_defaults()
 
 
 app.include_router(api_router)

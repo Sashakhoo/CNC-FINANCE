@@ -14,6 +14,7 @@ import json
 import secrets
 from datetime import datetime, timedelta, timezone
 
+import companies
 import storage
 
 ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O/1/I - unambiguous when read aloud
@@ -214,6 +215,9 @@ def init_db():
 
 def get_settings() -> dict:
     out = dict(DEFAULT_SETTINGS)
+    if not companies.is_main():
+        biz = companies.profile()
+        out.update(company_name=biz["name"], registration_number=biz["reg_no"])
     with storage.get_conn() as conn:
         for r in conn.execute("SELECT setting_key, setting_value FROM stamp_settings"):
             if r["setting_key"] in DEFAULT_SETTINGS:

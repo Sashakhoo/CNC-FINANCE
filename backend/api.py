@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 import storage
 import pdf_generator
 import auth
+import companies
 import lms_sync
 import crm
 import lms_invoices
@@ -27,6 +28,7 @@ import tax
 import stamp_store
 import quote_store
 import quote_pdf
+import stamp_api
 
 router = APIRouter(prefix="/api")
 
@@ -46,8 +48,9 @@ def _client_ip(request: Request) -> str:
 def _audit(request: Request, event: str, user: dict = None, **meta):
     """Account events go to the same append-only trail the Document Centre uses."""
     try:
-        stamp_store.audit(event, user=user, ip=_client_ip(request),
-                          user_agent=request.headers.get("user-agent", ""), metadata=meta)
+        with storage.use_company(storage.MAIN_COMPANY):     # accounts are shared, so is their trail
+            stamp_store.audit(event, user=user, ip=_client_ip(request),
+                              user_agent=request.headers.get("user-agent", ""), metadata=meta)
     except Exception as exc:
         print(f"audit failed: {exc}")
 
@@ -79,8 +82,7 @@ def do_setup(body: Setup, request: Request):
         raise HTTPException(status_code=429, detail="Too many attempts. Wait a few minutes.")
     username = auth.create_first_account(body.username, body.password)
     auth.clear_login_attempts(ip)
-    resp = JSONResponse({"ok": True, "username": username, "role": "director",
-                         "caps": auth.caps_for("director")})
+    resp = JSONResponse({"ok": True, **auth.account(storage.get_user(username))})
     _set_session_cookie(resp, request, username)
     return resp
 
@@ -99,10 +101,8 @@ def login(body: Login, request: Request):
         raise HTTPException(status_code=401, detail="Invalid username or password")
     auth.clear_login_attempts(ip)
     account = storage.get_user(username)
-    role = account["role"]
     _audit(request, "LOGIN", {"id": account["id"], "username": username})
-    resp = JSONResponse({"ok": True, "username": username, "role": role,
-                         "caps": auth.caps_for(role)})
+    resp = JSONResponse({"ok": True, **auth.account(account)})
     _set_session_cookie(resp, request, username)
     return resp
 
@@ -118,8 +118,97 @@ def logout():
 
 @router.get("/me")
 def me(user: dict = Depends(auth.require_auth)):
-    return {"id": user["id"], "username": user["username"],
-            "role": user["role"], "caps": user["caps"]}
+    return user
+
+
+# --- companies -----------------------------------------------------------
+
+@router.get("/companies")
+def list_companies(request: Request):
+    """The companies this account may open (names only), for the switcher."""
+    user = auth.session_user(request)
+    if not user:
+        raise HTTPException(401, "Not authenticated")
+    keys = ("key", "short_name", "name", "is_main", "is_partnership")
+    return [{k: p[k] for k in keys} for p in map(companies.profile, user["companies"])]
+
+
+def _company_editor(request: Request) -> dict:
+    user = auth.require_auth(request)
+    if user["role"] != "director":
+        raise HTTPException(403, "Only a director can change company details")
+    return user
+
+
+def _company_view() -> dict:
+    return {**companies.profile(), "logo_uri": companies.logo_uri()}
+
+
+@router.get("/company")
+def get_company(user: dict = Depends(auth.require_finance)):
+    out = _company_view()
+    if "ledger" not in user["caps"]:            # how profit is split is the partners' business
+        out["partners"] = [{"name": p["name"]} for p in out["partners"]]
+    return out
+
+
+class Partner(BaseModel):
+    name: str = Field(max_length=120)
+    share: float = Field(ge=0, le=100)
+
+
+class CompanyIn(BaseModel):
+    short_name: str = Field(max_length=60)
+    name: str = Field(max_length=120)
+    reg_no: str = Field(max_length=60)
+    business_type: str = Field(max_length=60)
+    nature: str = Field("", max_length=300)
+    address: str = Field("", max_length=400)
+    phone: str = Field("", max_length=40)
+    email: str = Field("", max_length=120)
+    website: str = Field("", max_length=120)
+    bank_name: str = Field("", max_length=60)
+    bank_account_name: str = Field("", max_length=120)
+    bank_account_no: str = Field("", max_length=40)
+    commenced: str = Field("", max_length=10)
+    registered: str = Field("", max_length=10)
+    expires: str = Field("", max_length=10)
+    partners: list[Partner] = Field([], max_length=20)
+
+
+@router.put("/company")
+def put_company(body: CompanyIn, request: Request, user: dict = Depends(_company_editor)):
+    v = body.model_dump()
+    for k, x in v.items():
+        if isinstance(x, str):
+            v[k] = "\n".join(l.strip() for l in x.splitlines() if l.strip()) if k == "address" else x.strip()
+    if not v["name"] or not v["short_name"] or not v["reg_no"]:
+        raise HTTPException(422, "Company name, short name and registration number are required")
+    bank = [v[k] for k in ("bank_name", "bank_account_name", "bank_account_no")]
+    if any(bank) and not all(bank):
+        raise HTTPException(422, "Fill in the bank, account name and account number, or leave all three blank")
+    v["partners"] = [{"name": p["name"].strip(), "share": p["share"]} for p in v["partners"] if p["name"].strip()]
+    if v["partners"] and abs(sum(p["share"] for p in v["partners"]) - 100) > 0.01:
+        raise HTTPException(422, "The partners' shares must add up to 100%")
+    before = companies.profile()
+    after = companies.save_profile(v)
+    _audit(request, "COMPANY_UPDATED", user, company=before["key"],
+           changed=sorted(k for k in v if before[k] != after[k]))
+    return _company_view()
+
+
+@router.put("/company/logo")
+async def put_company_logo(request: Request, user: dict = Depends(_company_editor)):
+    companies.save_logo(stamp_api.clean_image(await stamp_api.read_body(request, stamp_api.MAX_IMAGE_BYTES)))
+    _audit(request, "COMPANY_UPDATED", user, company=storage.current_company(), changed=["logo"])
+    return _company_view()
+
+
+@router.delete("/company/logo")
+def delete_company_logo(request: Request, user: dict = Depends(_company_editor)):
+    companies.save_logo(None)
+    _audit(request, "COMPANY_UPDATED", user, company=storage.current_company(), changed=["logo"])
+    return _company_view()
 
 
 # --- account: change your own password ----------------------------------
@@ -152,11 +241,16 @@ class UserPatch(BaseModel):
     role: str | None = None
     active: bool | None = None
     password: str | None = None
+    companies: dict[str, str] | None = None        # {company key: role}
+
+
+def _users() -> list:
+    return [{**u, "companies": companies.roles_for(u)} for u in storage.list_users()]
 
 
 @router.get("/users", dependencies=[Depends(auth.require_cap("users"))])
 def list_users():
-    return storage.list_users()
+    return _users()
 
 
 @router.post("/users", dependencies=[Depends(auth.require_cap("users"))])
@@ -173,7 +267,7 @@ def create_user(body: UserIn, request: Request, me: dict = Depends(auth.require_
     salt, h = auth.hash_new(body.password)
     uid = storage.create_user(name, salt, h, body.role)
     _audit(request, "USER_CREATED", me, username=name, role=body.role)
-    return next(u for u in storage.list_users() if u["id"] == uid)
+    return next(u for u in _users() if u["id"] == uid)
 
 
 @router.patch("/users/{uid}", dependencies=[Depends(auth.require_cap("users"))])
@@ -182,13 +276,24 @@ def patch_user(uid: int, body: UserPatch, request: Request, me: dict = Depends(a
     if not target:
         raise HTTPException(404, "User not found")
 
+    if body.companies is not None:
+        if not body.companies or set(body.companies) - set(storage.COMPANY_KEYS):
+            raise HTTPException(422, "Choose at least one company")
+        if set(body.companies.values()) - set(auth.ASSIGNABLE_ROLES):
+            raise HTTPException(422, f"Role must be one of {auth.ASSIGNABLE_ROLES}")
+        if uid == me["id"]:
+            raise HTTPException(400, "You can't change your own access")
+        companies.set_roles(uid, body.companies)
+        _audit(request, "USER_ACCESS_CHANGED", me, username=target["username"], companies=body.companies)
+
     if body.role is not None:
         if body.role not in auth.ASSIGNABLE_ROLES:
             raise HTTPException(422, f"Role must be one of {auth.ASSIGNABLE_ROLES}")
         if target["role"] == "director" and body.role != "director" \
                 and storage.count_active_directors(exclude_id=uid) == 0:
             raise HTTPException(400, "There must be at least one active director")
-        storage.update_user(uid, role=body.role)
+        # One role for the account: the same in every company it can already open.
+        companies.set_roles(uid, {k: body.role for k in companies.roles_for({**target, "role": body.role})})
 
     if body.active is not None:
         if not body.active and uid == me["id"]:
@@ -206,7 +311,7 @@ def patch_user(uid: int, body: UserPatch, request: Request, me: dict = Depends(a
         salt, h = auth.hash_new(body.password)
         storage.set_user_password(uid, salt, h)
 
-    return next(u for u in storage.list_users() if u["id"] == uid)
+    return next(u for u in _users() if u["id"] == uid)
 
 
 @router.delete("/users/{uid}", dependencies=[Depends(auth.require_cap("users"))])
@@ -461,7 +566,7 @@ def _sync_invoice_to_lms_if_relevant(inv: dict, status: str):
     """After an invoice moves to Paid or Deposit, push it to the LMS so the
     student profile + enrollment get created automatically. Never lets a
     sync failure affect the invoice update itself."""
-    if status not in ("Paid", "Deposit"):
+    if status not in ("Paid", "Deposit") or not companies.is_main():
         return
     contact = storage.get_contact_by_name(inv["contact"], "debtor")
     note = lms_sync.sync_invoice_to_lms(
@@ -890,6 +995,8 @@ def _generate_document(kind: str, ref_id: int):
 @router.get("/tax/form-b-worksheet", dependencies=[Depends(auth.require_cap("transactions"))])
 def form_b_worksheet(year: int, epf: float = 0, socso: float = 0, lifestyle: float = 0,
                      other: float = 0, zakat: float = 0):
+    if companies.profile()["is_partnership"]:
+        raise HTTPException(422, "Form B is for a sole proprietor. A partnership files Form P.")
     ws = tax.form_b_worksheet(year, epf=epf, socso=socso, lifestyle=lifestyle,
                               other_reliefs=other, zakat_paid=zakat)
     return _pdf_response(pdf_generator.render_form_b_worksheet_pdf(ws), f"Form-B-Worksheet-YA{year}.pdf")
