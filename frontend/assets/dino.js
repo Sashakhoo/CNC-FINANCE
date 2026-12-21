@@ -26,25 +26,24 @@
 
   const CSS = `
   .dino-ov{position:fixed; inset:0; z-index:500; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
-    background:rgba(242,239,232,.92); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); opacity:0; transition:opacity .18s ease;}
+    background:color-mix(in srgb,var(--bg,#F5F5EF) 94%,transparent); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); opacity:0; transition:opacity .18s ease;}
   .dino-ov.on{opacity:1;}
-  .dino-stage{position:relative; width:min(420px, calc(100vw - 48px)); height:130px; overflow:hidden; border-bottom:2px solid #15141a;}
+  .dino-stage{position:relative; width:min(420px, calc(100vw - 48px)); height:130px; overflow:hidden; border-bottom:2px solid var(--ink,#17392C);}
   .dino-stage::after{content:''; position:absolute; left:0; right:0; bottom:4px; height:2px;
-    background:repeating-linear-gradient(90deg,#8b8894 0 6px,transparent 6px 22px); animation:dino-ground .6s linear infinite;}
-  .dino{position:absolute; left:34px; bottom:2px; width:80px; height:72px; fill:#15141a; animation:dino-jump 1.5s infinite;}
+    background:repeating-linear-gradient(90deg,var(--dim,#65746A) 0 6px,transparent 6px 22px); animation:dino-ground .6s linear infinite;}
+  .dino{position:absolute; left:34px; bottom:2px; width:80px; height:72px; fill:var(--ink,#17392C); animation:dino-jump 1.5s infinite;}
   .dino .legs-b{display:none;}
   .dino.run .legs-a{animation:dino-step .2s steps(1) infinite;}
   .dino.run .legs-b{display:block; animation:dino-step .2s steps(1) infinite reverse;}
-  .dino-cactus{position:absolute; bottom:2px; left:100%; width:30px; height:56px; fill:#3a4408; animation:dino-cactus 1.5s linear infinite;}
+  .dino-cactus{position:absolute; bottom:2px; left:100%; width:30px; height:56px; fill:var(--good,#25734E); animation:dino-cactus 1.5s linear infinite;}
   .dino-cactus.c2{width:22px; height:42px; margin-left:34px;}
-  .dino-sun{position:absolute; top:12px; right:30px; width:22px; height:22px; border-radius:50%; background:#d7f26d; box-shadow:0 0 0 6px rgba(215,242,109,.35);}
-  .dino-msg{font:600 16px 'Space Grotesk',Inter,sans-serif; color:#15141a; letter-spacing:-.2px; text-align:center;}
-  .dino-sub{font:500 12.5px Inter,sans-serif; color:#8b8894; margin-top:-12px; text-align:center; min-height:16px;}
+  .dino-sun{position:absolute; top:12px; right:30px; width:22px; height:22px; border-radius:50%; background:#C9AB73; box-shadow:0 0 0 6px rgba(201,171,115,.28);}
+  .dino-msg{font:500 19px var(--font-display,Georgia,serif); color:var(--ink,#17392C); letter-spacing:-.2px; text-align:center;}
+  .dino-sub{font:500 12.5px Inter,sans-serif; color:var(--dim,#65746A); margin-top:-12px; text-align:center; min-height:16px;}
   @keyframes dino-jump{0%,54%,90%,100%{transform:translateY(0)} 68%{transform:translateY(-64px)} 77%{transform:translateY(-58px)}}
   @keyframes dino-cactus{0%{transform:translateX(0)} 100%{transform:translateX(calc(-1 * min(420px, calc(100vw - 48px)) - 80px))}}
   @keyframes dino-step{0%{opacity:1} 50%{opacity:0}}
   @keyframes dino-ground{from{background-position:0 0} to{background-position:-22px 0}}
-  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .dino-ov{background:rgba(242,239,232,.95);} }
   @media (prefers-reduced-motion:reduce){ .dino, .dino-cactus, .dino-stage::after, .dino.run .legs-a, .dino.run .legs-b{animation:none;} .dino-cactus{left:180px;} .dino .legs-b{display:none;} }`;
   const TIPS = ['Hopping over a few cacti…', 'Fetching your numbers…', 'Almost there…', 'Still working — big files take a moment'];
   let el = null, timer = null, tipTimer = null, depth = 0;

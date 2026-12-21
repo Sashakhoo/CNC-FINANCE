@@ -98,16 +98,23 @@ notes:  id (always 1), text, updated_at
 
 ## Design system (preserve this — don't restyle)
 
-The dashboard uses a "premium bento-grid SaaS" aesthetic:
-- Off-white background (`#f2efe8`), white cards, 18–24px border radius, soft shadows
-- Neutral black/charcoal (`#15141a`) structural cards + pastel accents: lime
-  `#d7f26d`, lavender `#d9d3fb`, coral `#ffb7a6`, cyan `#bdeef2`, yellow `#ffe08a`
-  — roughly 75% neutral / 25% colour
-- Typography: Space Grotesk (headings/numbers), Inter (body), JetBrains
-  Mono (figures/codes) — all loaded from Google Fonts already in the `<head>`
-- Rounded pill nav in a left sidebar with minimal line-icon SVGs
-- All CSS variables are defined in `:root` at the top of `dashboard.html` —
-  reuse them, don't hardcode new colors
+Bright "private banking" look: warm ivory canvas, white cards, emerald and
+champagne gold. Shared by every page, in one place:
+- `frontend/assets/theme.css` holds all colours, type, spacing and shared
+  components (sidebar, page header, cards, KPI cards, buttons, tabs, forms,
+  tables, `.tag` statuses, charts, dialogs), for light and dark. Link it after
+  a page's own `<style>`; page styles hold page-specific rules only.
+- `frontend/assets/theme.js` sets `<html data-theme>` (light by default,
+  remembered in `localStorage['cnc-theme']`), handles any
+  `[data-theme-toggle]` button and the sidebar drawer below 1024px.
+- Use the variables, don't hardcode colours. Gold is an accent; small gold
+  text uses `--gold-text`, which is dark enough to read.
+- Playfair Display for headings and big figures, Inter for everything else
+  (tabular numerals), JetBrains Mono only for document IDs and hashes.
+- Charts: `barChart()`, `cashChart()`, `revenueMix()` and `meters()` in
+  `dashboard.html`. Revenue is gold, expenses emerald.
+- PDF pages, stamps and signatures stay on white in dark mode, and the
+  generated PDFs have their own styles in the backend.
 
 ## Known gaps / open questions to flag back to the user, don't silently guess
 
