@@ -241,11 +241,11 @@ class UserPatch(BaseModel):
     role: str | None = None
     active: bool | None = None
     password: str | None = None
-    companies: list[str] | None = None
+    companies: dict[str, str] | None = None        # {company key: role}
 
 
 def _users() -> list:
-    return [{**u, "companies": companies.allowed_for(u)} for u in storage.list_users()]
+    return [{**u, "companies": companies.roles_for(u)} for u in storage.list_users()]
 
 
 @router.get("/users", dependencies=[Depends(auth.require_cap("users"))])
@@ -279,10 +279,12 @@ def patch_user(uid: int, body: UserPatch, request: Request, me: dict = Depends(a
     if body.companies is not None:
         if not body.companies or set(body.companies) - set(storage.COMPANY_KEYS):
             raise HTTPException(422, "Choose at least one company")
+        if set(body.companies.values()) - set(auth.ASSIGNABLE_ROLES):
+            raise HTTPException(422, f"Role must be one of {auth.ASSIGNABLE_ROLES}")
         if uid == me["id"]:
-            raise HTTPException(400, "You can't change your own company access")
-        companies.set_allowed(uid, body.companies)
-        _audit(request, "USER_ACCESS_CHANGED", me, username=target["username"], companies=sorted(set(body.companies)))
+            raise HTTPException(400, "You can't change your own access")
+        companies.set_roles(uid, body.companies)
+        _audit(request, "USER_ACCESS_CHANGED", me, username=target["username"], companies=body.companies)
 
     if body.role is not None:
         if body.role not in auth.ASSIGNABLE_ROLES:
@@ -290,7 +292,8 @@ def patch_user(uid: int, body: UserPatch, request: Request, me: dict = Depends(a
         if target["role"] == "director" and body.role != "director" \
                 and storage.count_active_directors(exclude_id=uid) == 0:
             raise HTTPException(400, "There must be at least one active director")
-        storage.update_user(uid, role=body.role)
+        # One role for the account: the same in every company it can already open.
+        companies.set_roles(uid, {k: body.role for k in companies.roles_for({**target, "role": body.role})})
 
     if body.active is not None:
         if not body.active and uid == me["id"]:

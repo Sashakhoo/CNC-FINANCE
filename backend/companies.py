@@ -66,6 +66,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS company_access (
             user_id INTEGER NOT NULL,
             company TEXT NOT NULL,
+            role TEXT NOT NULL,
             PRIMARY KEY (user_id, company)
         );
         """)
@@ -121,19 +122,29 @@ def logo_uri() -> str:
 
 # --- who may open which company -------------------------------------------
 
-def allowed_for(user: dict) -> list:
-    """Company keys this account may open. Without rows of its own, a director
-    opens every company and anyone else only the main one."""
+def roles_for(user: dict) -> dict:
+    """{company key: role} for the companies this account may open. The same
+    person can be an admin in one company and a director in another. Without
+    rows of its own, a director is one everywhere, and anyone else has their
+    role in the main company only."""
     with storage.get_conn(main=True) as conn:
-        rows = {r["company"] for r in conn.execute("SELECT company FROM company_access WHERE user_id = ?",
-                                                   (user["id"],))}
+        rows = {r["company"]: r["role"] for r in conn.execute(
+            "SELECT company, role FROM company_access WHERE user_id = ?", (user["id"],))}
     if rows:
-        return [k for k in storage.COMPANY_KEYS if k in rows]
-    return list(storage.COMPANY_KEYS) if user["role"] == "director" else [storage.MAIN_COMPANY]
+        return {k: rows[k] for k in storage.COMPANY_KEYS if k in rows}
+    keys = storage.COMPANY_KEYS if user["role"] == "director" else (storage.MAIN_COMPANY,)
+    return {k: user["role"] for k in keys}
 
 
-def set_allowed(user_id: int, keys: list):
+def manages_accounts(roles: dict) -> bool:
+    """Only a director of every company: anyone less could give themselves the rest."""
+    return all(roles.get(k) == "director" for k in storage.COMPANY_KEYS)
+
+
+def set_roles(user_id: int, roles: dict):
     with storage.get_conn(main=True) as conn:
         conn.execute("DELETE FROM company_access WHERE user_id = ?", (user_id,))
-        conn.executemany("INSERT INTO company_access(user_id, company) VALUES (?, ?)",
-                         [(user_id, k) for k in storage.COMPANY_KEYS if k in keys])
+        conn.executemany("INSERT INTO company_access(user_id, company, role) VALUES (?, ?, ?)",
+                         [(user_id, k, roles[k]) for k in storage.COMPANY_KEYS if k in roles])
+    # The account's own role is what it is in the main company, or the first it has.
+    storage.update_user(user_id, role=next(roles[k] for k in storage.COMPANY_KEYS if k in roles))

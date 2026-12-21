@@ -104,6 +104,9 @@ Technology and Solution (`cts`, a partnership). Nothing is ever combined.
   files: `company-cts/` inside the stamp folder). **Back up both.** Accounts,
   company access and letterhead details (`users`, `company_access`,
   `companies`) live only in the main file.
+- Roles are per company (`company_access.role`): the same person can be an
+  admin in one and a director in the other. `user["role"]` is always the role
+  in the request's company; only a director of every company manages accounts.
 - Every request names its company with `?co=cts` (none = main).
   `frontend/assets/company.js` adds it to fetch, links and `window.open`;
   `main.CompanyMiddleware` selects the file; `auth.require_auth` checks access.

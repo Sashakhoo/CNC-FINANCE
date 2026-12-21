@@ -29,12 +29,14 @@ def client(name):
 def app():
     with TestClient(main.app):
         for name, role, keys in (("boss", "director", None), ("staff", "admin", None),
-                                 ("both", "admin", ["cnc", "cts"]), ("partner", "director", ["cts"]),
-                                 ("clerk", "admin", ["cts"])):
+                                 ("both", "admin", {"cnc": "admin", "cts": "admin"}),
+                                 ("partner", "director", {"cts": "director"}),
+                                 ("sales", "admin", {"cnc": "admin", "cts": "director"}),
+                                 ("clerk", "admin", {"cts": "admin"})):
             salt, h = auth.hash_new(PW)
             uid = storage.create_user(name, salt, h, role)
             if keys:
-                companies.set_allowed(uid, keys)
+                companies.set_roles(uid, keys)
         yield
 
 
@@ -142,24 +144,52 @@ def test_limited_director_runs_one_company_only(app):
     assert "users" not in p.get("/api/me?co=cts").json()["caps"]
     uid = p.get("/api/me?co=cts").json()["id"]
     for r in (p.get("/api/users?co=cts"), p.get("/api/users"),
-              p.patch(f"/api/users/{uid}?co=cts", json={"companies": ["cnc", "cts"]}, headers=O),
+              p.patch(f"/api/users/{uid}?co=cts", json={"companies": {"cnc": "director", "cts": "director"}}, headers=O),
               p.post("/api/users?co=cts", json={"username": "x", "password": PW, "role": "director"}, headers=O)):
         assert r.status_code == 403
     names = p.get("/api/stamp/config?co=cts").json()["users"]
     assert "staff" not in names and "partner" in names
 
 
+def test_admin_in_one_company_director_in_the_other(app):
+    s = client("sales")
+    first, second = s.get("/api/me").json(), s.get("/api/me?co=cts").json()
+    assert (first["role"], second["role"]) == ("admin", "director")
+    assert "ledger" not in first["caps"] and "ledger" in second["caps"]
+    assert "users" not in first["caps"] + second["caps"]
+    # Code N Code Solution: invoices, but no totals and no company settings
+    assert s.get("/api/state").json()["transactions"] == []
+    assert s.get("/api/transactions").status_code == s.get("/api/payroll/runs").status_code == 403
+    assert s.get("/api/stamp/settings").status_code == s.get("/api/users").status_code == 403
+    assert s.delete("/api/company/logo", headers=O).status_code == 403
+    # CNC Technology and Solution: everything but accounts
+    assert s.get("/api/state?co=cts").json()["transactions"]
+    assert s.get("/api/payroll/runs?co=cts").status_code == s.get("/api/stamp/settings?co=cts").status_code == 200
+    assert s.delete("/api/company/logo?co=cts", headers=O).status_code == 200
+    assert s.get("/api/company?co=cts").json()["partners"][1]["share"] == 50
+    uid = first["id"]
+    for co in ("", "?co=cts"):
+        assert s.get(f"/api/users{co}").status_code == 403
+        assert s.patch(f"/api/users/{uid}{co}", json={"companies": {"cnc": "director"}}, headers=O).status_code == 403
+    login = TestClient(main.app).post("/api/login?co=cts", json={"username": "sales", "password": PW}).json()
+    assert login["role"] == "director"
+
+
 def test_director_grants_access(app):
     c = client("boss")
     users = {u["username"]: u for u in c.get("/api/users").json()}
-    assert users["staff"]["companies"] == ["cnc"] and users["boss"]["companies"] == ["cnc", "cts"]
+    assert users["staff"]["companies"] == {"cnc": "admin"}
+    assert users["boss"]["companies"] == {"cnc": "director", "cts": "director"}
     url = f"/api/users/{users['staff']['id']}"
-    assert c.patch(url, json={"companies": []}, headers=O).status_code == 422
-    assert c.patch(url, json={"companies": ["nope"]}, headers=O).status_code == 422
-    assert c.patch(f"/api/users/{users['boss']['id']}", json={"companies": ["cts"]}, headers=O).status_code == 400
-    assert c.patch(url, json={"companies": ["cnc", "cts"]}, headers=O).json()["companies"] == ["cnc", "cts"]
-    assert client("staff").get("/api/state?co=cts").status_code == 200
-    c.patch(url, json={"companies": ["cnc"]}, headers=O)
+    assert c.patch(url, json={"companies": {}}, headers=O).status_code == 422
+    assert c.patch(url, json={"companies": {"nope": "admin"}}, headers=O).status_code == 422
+    assert c.patch(f"/api/users/{users['boss']['id']}", json={"companies": {"cts": "director"}}, headers=O).status_code == 400
+    assert c.patch(url, json={"companies": {"cnc": "owner"}}, headers=O).status_code == 422
+    assert c.patch(url, json={"companies": {"cnc": "admin", "cts": "viewer"}}, headers=O).json()["companies"] == {
+        "cnc": "admin", "cts": "viewer"}
+    assert client("staff").get("/api/stamp/documents?co=cts").status_code == 200
+    assert client("staff").get("/api/state?co=cts").status_code == 403      # a viewer has no finance pages
+    c.patch(url, json={"companies": {"cnc": "admin"}}, headers=O)
     assert client("staff").get("/api/state?co=cts").status_code == 403
     # a limited director doesn't count as someone who can manage accounts
     assert storage.count_active_directors(exclude_id=users["boss"]["id"]) == 0

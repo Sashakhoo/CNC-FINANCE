@@ -606,8 +606,8 @@
           <div class="field"><label>Role</label><select id="usr-role"><option value="admin">Admin — invoices &amp; receipts, no company totals</option><option value="director">Director — full access</option><option value="viewer">Viewer — Document Centre, read-only</option></select></div>
           <button class="pill-btn dark" type="submit">＋ Add User</button>
         </form>
-        <div class="panel-head"><span class="panel-title">Accounts</span><span class="top-note">Director sees all &amp; manages users · Admin handles invoices, quotations &amp; receipts, and can't see balances, revenue or reports</span></div>
-        <table><thead><tr><th>Username</th><th>Role</th><th>Companies</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="usr-body"></tbody></table>
+        <div class="panel-head"><span class="panel-title">Accounts</span><span class="top-note">Director sees everything in that company · Admin handles invoices, quotations &amp; receipts, no balances or reports · Only a director of every company manages accounts</span></div>
+        <table><thead><tr><th>Username</th><th>Role in each company</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="usr-body"></tbody></table>
       </div>
     </div>
 
@@ -1109,12 +1109,8 @@ function renderUsers(){
     const self = currentUser && u.username === currentUser.username;
     return `<tr>
       <td>${u.username}${self ? ' <span class="top-note">(you)</span>' : ''}</td>
-      <td><select class="mono" ${self?'disabled':''} onchange="patchUser(${u.id},{role:this.value})">
-        <option value="admin" ${u.role==='admin'?'selected':''}>admin</option>
-        <option value="director" ${u.role==='director'?'selected':''}>director</option>
-        <option value="viewer" ${u.role==='viewer'?'selected':''}>viewer</option>
-      </select></td>
-      <td>${Company.list.map(c => `<label class="co-check"><input type="checkbox" value="${esc(c.key)}" ${u.companies.includes(c.key)?'checked':''} ${self?'disabled':''} onchange="setUserCompanies(${u.id}, this)"> ${esc(c.short_name)}</label>`).join('')}</td>
+      <td>${Company.list.map(c => `<label class="co-role"><span>${esc(c.short_name)}</span><select data-co="${esc(c.key)}" ${self?'disabled':''} onchange="setUserRoles(${u.id}, this)">
+        ${[['','No access'],['admin','Admin'],['director','Director'],['viewer','Viewer']].map(([v,t]) => `<option value="${v}" ${(u.companies[c.key]||'')===v?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}</td>
       <td><span class="tag ${u.active?'paid':'overdue'}">${u.active?'ACTIVE':'DISABLED'}</span></td>
       <td class="mono" style="color:var(--dim);">${(u.created_at||'').slice(0,10)}</td>
       <td class="acts">
@@ -1122,7 +1118,7 @@ function renderUsers(){
         ${self ? '' : `<button class="pill-btn small" onclick="patchUser(${u.id},{active:${u.active?0:1}})">${u.active?'Disable':'Enable'}</button>
         <button class="pill-btn danger small" onclick="deleteUser(${u.id},'${u.username}')">Delete</button>`}
       </td></tr>`;
-  }).join('') || '<tr><td colspan="6" class="empty-note">No users.</td></tr>';
+  }).join('') || '<tr><td colspan="5" class="empty-note">No users.</td></tr>';
 }
 async function addUser(e){
   e.preventDefault();
@@ -1136,10 +1132,15 @@ async function addUser(e){
   await loadUsers();
   return false;
 }
-async function setUserCompanies(id, box){
-  const keys = [...box.closest('td').querySelectorAll('input:checked')].map(i => i.value);
-  if(!keys.length){ box.checked = true; infoDialog('Each account needs at least one company. To stop someone signing in, use Disable.'); return; }
-  try { await patchUser(id, {companies: keys}); } catch(_){ await loadUsers(); }
+async function setUserRoles(id, changed){
+  const roles = {};
+  changed.closest('td').querySelectorAll('select').forEach(s => { if(s.value) roles[s.dataset.co] = s.value; });
+  if(!Object.keys(roles).length){
+    renderUsers();
+    infoDialog('Each account needs at least one company. To stop someone signing in, use Disable.');
+    return;
+  }
+  try { await patchUser(id, {companies: roles}); } catch(_){ await loadUsers(); }
 }
 async function patchUser(id, patch){
   await api('/users/' + id, {method:'PATCH', body: JSON.stringify(patch)});

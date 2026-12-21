@@ -189,15 +189,15 @@ def _token_username(token: str) -> str | None:
 
 
 def account(user: dict) -> dict:
-    """What the app needs to know about a signed-in account. A director limited
-    to some companies runs those, but doesn't manage accounts: they could
-    otherwise give themselves the rest."""
-    allowed = companies.allowed_for(user)
-    caps = caps_for(user["role"])
-    if len(allowed) < len(storage.COMPANY_KEYS):
+    """What the app needs to know about a signed-in account: its role and
+    capabilities in the company this request is for."""
+    roles = companies.roles_for(user)
+    role = roles.get(storage.current_company(), user["role"])
+    caps = caps_for(role)
+    if not companies.manages_accounts(roles):
         caps = [c for c in caps if c != "users"]
-    return {"id": user["id"], "username": user["username"], "role": user["role"],
-            "caps": caps, "companies": allowed}
+    return {"id": user["id"], "username": user["username"], "role": role,
+            "caps": caps, "companies": list(roles)}
 
 
 def session_user(request: Request) -> dict | None:

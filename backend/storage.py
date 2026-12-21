@@ -646,11 +646,10 @@ def delete_user(uid: int):
 
 
 def count_active_directors(exclude_id: int = None) -> int:
-    """Directors who can manage accounts: active, and not limited to some companies."""
-    q = ("SELECT COUNT(*) AS c FROM users WHERE role = 'director' AND active = 1 AND id != ? AND "
-         "(SELECT COUNT(*) FROM company_access WHERE user_id = users.id) IN (0, ?)")
-    with get_conn(main=True) as conn:
-        return conn.execute(q, (exclude_id or 0, len(COMPANY_KEYS))).fetchone()["c"]
+    """Active directors who can manage accounts (see companies.manages_accounts)."""
+    import companies
+    return sum(1 for u in list_users() if u["active"] and u["id"] != exclude_id
+               and companies.manages_accounts(companies.roles_for(u)))
 
 
 def next_counter(name: str) -> int:

@@ -250,7 +250,7 @@ def config(request: Request):
         "max_upload_mb": _max_upload_bytes() // (1024 * 1024),
         "categories": CATEGORIES,
         "users": [u["username"] for u in storage.list_users()
-                  if storage.current_company() in companies.allowed_for(u)] if _is_admin(user) else [],
+                  if storage.current_company() in companies.roles_for(u)] if _is_admin(user) else [],
     }
 
 

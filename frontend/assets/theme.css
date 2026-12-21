@@ -82,7 +82,8 @@ label:has(> .sr-only:focus-visible){outline:2px solid var(--good); outline-offse
 .co-switch select:focus-visible{outline:2px solid #EBD6A6; outline-offset:2px;}
 .co-switch.light{margin:0;} .co-switch.light b{color:var(--gold-text);}
 .co-switch.light select{background:var(--field); color:var(--ink);}
-.co-check{display:block; font-size:12.5px; white-space:nowrap; padding:2px 0;}
+.co-role{display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:330px; font-size:12.5px; padding:3px 0; white-space:nowrap;}
+.co-role select{min-width:104px;}
 .co-grid{display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(230px,1fr));} .co-wide{grid-column:1/-1;}
 .co-logo{background:#fff; border:1px solid var(--line); border-radius:var(--radius-s); padding:16px; min-height:64px; display:flex; align-items:center;} .co-logo img{max-height:44px; max-width:100%;}
 .brand-mark{width:42px; height:42px; flex-shrink:0; border:1px solid var(--gold); border-radius:4px; background:#10372A; display:flex; align-items:center; justify-content:center; margin:0;}
