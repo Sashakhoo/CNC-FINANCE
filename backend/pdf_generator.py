@@ -53,7 +53,6 @@ BANK = {
 }
 
 MINT = "#12d69a"
-MINT_DARK = "#0a8f68"
 INK = "#15141a"
 
 BASE_CSS = f"""

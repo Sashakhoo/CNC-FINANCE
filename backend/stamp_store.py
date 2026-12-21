@@ -396,30 +396,6 @@ def get_doc_image(document_id: str, image_id: int):
         return dict(r) if r else None
 
 
-def get_signature_by_id(sig_id: int):
-    with storage.get_conn() as conn:
-        r = conn.execute("SELECT * FROM stamp_signatures WHERE id = ?", (sig_id,)).fetchone()
-        return dict(r) if r else None
-
-
-def set_signature(user_id: int, file_key: str) -> int:
-    """Old signatures are kept (inactive) because finished documents refer to them."""
-    ts = now_iso()
-    with storage.get_conn() as conn:
-        conn.execute("UPDATE stamp_signatures SET active = 0, updated_at = ? WHERE user_id = ? AND active = 1",
-                     (ts, user_id))
-        cur = conn.execute(
-            "INSERT INTO stamp_signatures(user_id, file_key, mime_type, active, created_at, updated_at) "
-            "VALUES (?,?,'image/png',1,?,?)", (user_id, file_key, ts, ts))
-        return cur.lastrowid
-
-
-def disable_signature(user_id: int):
-    with storage.get_conn() as conn:
-        conn.execute("UPDATE stamp_signatures SET active = 0, updated_at = ? WHERE user_id = ? AND active = 1",
-                     (now_iso(), user_id))
-
-
 # --- documents -------------------------------------------------------------
 
 def _new_document_id() -> str:
