@@ -183,7 +183,7 @@
   .lock-btn{background:var(--panel); border:1px solid var(--line); border-radius:100px; padding:9px 16px; font-size:12px; font-weight:600; box-shadow:var(--shadow); color:var(--ink-2); display:flex; align-items:center; gap:6px;}
   .lock-btn.unlocked{background:var(--lime); color:var(--lime-ink); border:none;}
   .cap-denied{opacity:0.4; pointer-events:none;}
-  .nav-pill.cap-denied{display:none;}
+  .nav-pill.cap-denied, [data-cap="ledger"].cap-denied{display:none !important;}
   .lock-banner{font-size:11.5px; color:var(--dim); background:var(--bg); border-radius:100px; padding:6px 14px; display:inline-block; margin-bottom:14px;}
 
   /* Trial balance */
@@ -296,11 +296,11 @@
 
 <div class="side">
   <div class="brand-mark"><img src="/assets/logo-icon-light.png" alt="codencode"></div>
-  <div class="nav-pill active" data-view="dashboard">
+  <div class="nav-pill active" data-view="dashboard" data-cap="ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
     <span>Home</span>
   </div>
-  <div class="nav-pill" data-view="cico">
+  <div class="nav-pill" data-view="cico" data-cap="ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="12" cy="13" r="2"/></svg>
     <span>Cash</span>
   </div>
@@ -316,15 +316,15 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/></svg>
     <span>Contacts</span>
   </div>
-  <div class="nav-pill" data-view="financials">
+  <div class="nav-pill" data-view="financials" data-cap="ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16M10 4v16"/></svg>
     <span>Reports</span>
   </div>
-  <div class="nav-pill" data-view="performance">
+  <div class="nav-pill" data-view="performance" data-cap="ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
     <span>Trends</span>
   </div>
-  <div class="nav-pill" data-view="assets">
+  <div class="nav-pill" data-view="assets" data-cap="ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8M12 8v8"/></svg>
     <span>Assets</span>
   </div>
@@ -332,11 +332,11 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="9" r="3"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 4h6v6M16 10 22 4"/></svg>
     <span>Payroll</span>
   </div>
-  <div class="nav-pill" data-view="tax">
+  <div class="nav-pill" data-view="tax" data-cap="ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-4Z"/></svg>
     <span>Tax</span>
   </div>
-  <div class="nav-pill" data-view="notes">
+  <div class="nav-pill" data-view="notes" data-cap="ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h5"/></svg>
     <span>Notes</span>
   </div>
@@ -358,7 +358,7 @@
   <div class="topbar">
     <div><h1 id="page-title">Good morning, Natasya</h1><div class="sub">Code N Code Solution · Maybank 551276106077 · Apr–Aug 2026 (from bank statements)</div></div>
     <div style="display:flex; align-items:center; gap:10px;">
-      <div class="top-note">All figures recalculate live as you add entries →</div>
+      <div class="top-note" data-cap="ledger">All figures recalculate live as you add entries →</div>
       <button class="lock-btn" onclick="openPwModal()" title="Change your password">🔑</button>
       <button class="lock-btn unlocked" id="lock-toggle-btn" onclick="logout()">⎋ Log out</button>
     </div>
@@ -367,7 +367,7 @@
   <div class="content">
 
     <!-- DASHBOARD -->
-    <div class="view active" id="view-dashboard">
+    <div class="view active" id="view-dashboard" data-cap="ledger">
       <div class="bento">
         <div class="card dark kpi c-3"><div class="k-label">Cash Balance</div><div class="num" id="kpi-cash"><span class="cur">RM</span>0</div><div class="pill-status">As of 31 Aug</div></div>
         <div class="card cyan kpi c-3"><div class="k-label">Total Revenue</div><div class="num" id="kpi-revenue"><span class="cur">RM</span>0</div><div class="pill-status">Income net of reversals, to date</div></div>
@@ -497,7 +497,7 @@
           <button class="pill-btn dark" type="submit">＋ Add Contact</button>
         </form>
         <div class="panel-head"><span class="panel-title">Contacts</span><span class="top-note">Email/phone show up on invoices automatically</span></div>
-        <table><thead><tr><th>Name</th><th>Type</th><th>Email</th><th>Phone</th><th>Account Code</th><th style="text-align:right;">Balance</th><th></th></tr></thead><tbody id="ct-body"></tbody></table>
+        <table><thead><tr><th>Name</th><th>Type</th><th>Email</th><th>Phone</th><th>Account Code</th><th style="text-align:right;" data-cap="ledger">Balance</th><th></th></tr></thead><tbody id="ct-body"></tbody></table>
       </div>
     </div>
 
@@ -796,10 +796,10 @@
         <form class="inline" data-cap="users" onsubmit="return addUser(event)">
           <div class="field"><label>Username</label><input type="text" id="usr-name" required style="min-width:170px;"></div>
           <div class="field"><label>Password</label><input type="text" id="usr-pass" required placeholder="min 6 chars"></div>
-          <div class="field"><label>Role</label><select id="usr-role"><option value="admin">Admin — invoices &amp; documents only</option><option value="director">Director — full access</option><option value="viewer">Viewer — Document Centre, read-only</option></select></div>
+          <div class="field"><label>Role</label><select id="usr-role"><option value="admin">Admin — invoices &amp; receipts, no company totals</option><option value="director">Director — full access</option><option value="viewer">Viewer — Document Centre, read-only</option></select></div>
           <button class="pill-btn dark" type="submit">＋ Add User</button>
         </form>
-        <div class="panel-head"><span class="panel-title">Accounts</span><span class="top-note">Director sees all &amp; manages users · Admin can only create invoices and generate documents</span></div>
+        <div class="panel-head"><span class="panel-title">Accounts</span><span class="top-note">Director sees all &amp; manages users · Admin handles invoices, quotations &amp; receipts, and can't see balances, revenue or reports</span></div>
         <table><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="usr-body"></tbody></table>
       </div>
     </div>
@@ -944,7 +944,7 @@ async function loadState(){
   // dashboard uses `desc`; API uses `description`
   transactions = s.transactions.map(t=>({...t, desc: t.description}));
   stateGen++;
-  contacts = s.contacts;
+  contacts = s.contacts.map(c=>({...c, balance: c.balance || 0}));  // balance is withheld from admins
   invoices = s.invoices;
   quotations = s.quotations || [];
   assets = s.assets;
@@ -1179,7 +1179,8 @@ function hideLogin(){
 
 // Reflect the signed-in user's capabilities in the UI. Every control tagged
 // data-cap="x" is greyed out and disabled unless the user's caps include x.
-// director gets all caps; admin gets only invoices + documents. The backend
+// director gets all caps; admin gets invoices + documents, and anything tagged
+// "ledger" (balances, totals, reports) is hidden outright. The backend
 // enforces the same rules (403), so this is just to hide dead UI.
 let currentUser = null;
 function gate(){
@@ -1201,6 +1202,9 @@ function applyUser(u){
     btn.textContent = '⎋ ' + u.username + role + ' · Log out';
   }
   gate();
+  // No ledger access: the Home totals are off limits, so start on Invoices.
+  const active = document.querySelector('.nav-pill.active');
+  if(u && active && active.classList.contains('cap-denied')) switchView('invoice');
 }
 
 let setupMode = false;
@@ -2111,7 +2115,7 @@ function render(){
     <td class="mono" style="color:var(--dim);">${c.email || '—'}</td>
     <td class="mono" style="color:var(--dim);">${c.phone || '—'}</td>
     <td class="mono" style="color:var(--dim);">${provisionContactCode(c)}</td>
-    <td style="text-align:right;" class="amt">${fmt(c.balance)}</td>
+    <td style="text-align:right;" class="amt" data-cap="ledger">${fmt(c.balance)}</td>
     <td><button class="pill-btn danger small" data-cap="contacts" onclick="deleteContact(${c.id})">Delete</button></td></tr>`).join('')
     : `<tr><td colspan="7" class="empty-note">No contacts yet — add an outstanding debtor or creditor above.</td></tr>`;
 
@@ -2132,6 +2136,7 @@ function render(){
     <td class="mono" style="color:var(--dim);">${i.due}</td><td><span class="tag ${statusClass}">${i.status.toUpperCase()}</span>${syncBadge}</td>
     <td style="text-align:right;" class="amt">${fmt(invTotal(i))}${i.deposit ? `<br><span class="empty-note" style="white-space:nowrap;">deposit ${fmt(i.deposit)}${i.status !== 'Paid' ? ` · owed ${fmt(invTotal(i) - i.deposit)}` : ''}</span>` : ''}</td>
     <td style="white-space:nowrap;"><button class="pill-btn small" data-cap="documents" onclick="openInvoiceDoc(${i.id})">📄 PDF</button>
+    ${(i.payments || []).map(p => `<button class="pill-btn receipt small" data-cap="documents" onclick="openReceipt(${p.id})" style="margin-left:6px;" title="Receipt for ${fmt(p.amount)} received ${p.date}">🧾 Receipt${i.payments.length > 1 ? ' ' + fmt(p.amount) : ''}</button>`).join('')}
     ${i.status!=='Paid' ? `<button class="pill-btn small" data-cap="invoices" onclick="editInvoice(${i.id})" style="margin-left:6px;">✎ Edit</button>` : ''}
     <button class="pill-btn small" data-cap="invoices" onclick="duplicateInvoice(${i.id})" style="margin-left:6px;" title="Copy the items and terms into a new invoice">⧉ Duplicate</button>
     ${invTotal(i) - (i.deposit || 0) > 0.004 ? `<button class="pill-btn small" data-cap="invoices" onclick="markDeposit(${i.id})" style="margin-left:6px;" title="${i.status === 'Paid' ? 'Record a deposit that was already received and entered separately' : 'Record a part-payment'}">${i.deposit ? '+ Deposit' : 'Deposit'}</button>` : ''}

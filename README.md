@@ -116,8 +116,8 @@ curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
   login is constant-time and rate-limited (8 tries / 5 min / IP → 429).
   Session is a signed httpOnly `SameSite=Lax` cookie, `Secure` over HTTPS,
   7-day default lifetime. `DASH_USERS` optionally pre-creates accounts.
-- **Roles**: `director` (full) vs `admin` (create invoices + generate
-  documents only). Enforced per endpoint server-side (403), not just in the UI.
+- **Roles**: `director` (full) vs `admin` (invoices, quotations and receipts
+  for invoice payments; no ledger, balances, revenue or reports). Enforced per endpoint server-side (403), not just in the UI.
 - **Headers**: CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy`, HSTS on HTTPS. API docs (`/docs`, `/openapi.json`) disabled.
 - **Telegram webhook**: verified against `TELEGRAM_WEBHOOK_SECRET`; the bot
