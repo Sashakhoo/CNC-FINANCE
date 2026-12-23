@@ -705,7 +705,8 @@ async def telegram_webhook(request: Request):
         if tx_id:
             tx = storage.get_transaction(tx_id)
             rcp_no = storage.get_or_create_document_number("receipt", tx_id, "RCP")
-            pdf = pdf_generator.render_receipt_pdf(rcp_no, tx["date"], tx["payer_payee"], tx["description"], tx["amount"])
+            pdf = pdf_generator.render_receipt_pdf(rcp_no, tx["date"], tx["payer_payee"], tx["description"], tx["amount"],
+                                                   invoice=storage.invoice_for_payment(tx["description"]))
             await tg_send_document(chat_id, f"{rcp_no}.pdf", pdf, caption=f"{rcp_no} — RM {tx['amount']:,.2f}")
 
         # Same LMS auto-enroll sync the dashboard's "mark paid" button
@@ -805,7 +806,8 @@ async def handle_callback(cb):
 
         if doc_type == "receipt":
             no = storage.next_document_number("RCP")
-            pdf = pdf_generator.render_receipt_pdf(no, tx["date"], payer, tx["description"], tx["amount"])
+            pdf = pdf_generator.render_receipt_pdf(no, tx["date"], payer, tx["description"], tx["amount"],
+                                                   invoice=storage.invoice_for_payment(tx["description"]))
             filename = f"{no}.pdf"
         elif doc_type == "cash":
             no = storage.next_document_number("CV")

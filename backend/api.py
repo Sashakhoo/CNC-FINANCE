@@ -964,6 +964,7 @@ def _generate_document(kind: str, ref_id: int):
             reference_no=inv.get("reference_no"), sales_type=inv.get("sales_type"),
             sales_person=inv.get("sales_person"), tax_pct=inv.get("tax_pct") or 0,
             deposit=inv.get("deposit") or 0,
+            receipt_no=storage.paid_receipt_number(inv["number"]),
         )
         return _pdf_response(pdf, f"{inv['number']}.pdf")
 
@@ -977,7 +978,8 @@ def _generate_document(kind: str, ref_id: int):
         if tx["type"] != "in":
             raise HTTPException(422, "Receipts are only for cash-in transactions")
         no = storage.get_or_create_document_number("receipt", ref_id, "RCP")
-        pdf = pdf_generator.render_receipt_pdf(no, tx["date"], party, tx["description"], tx["amount"])
+        pdf = pdf_generator.render_receipt_pdf(no, tx["date"], party, tx["description"], tx["amount"],
+                                               invoice=storage.invoice_for_payment(tx["description"]))
     elif kind == "cash-voucher":
         no = storage.get_or_create_document_number("cash-voucher", ref_id, "CV")
         pdf = pdf_generator.render_voucher_pdf(no, "cash", tx["date"], party, tx["description"], tx["category"], tx["amount"])

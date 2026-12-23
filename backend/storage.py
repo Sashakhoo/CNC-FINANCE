@@ -336,6 +336,23 @@ def invoice_payments() -> dict:
     return out
 
 
+def invoice_for_payment(description: str):
+    """The invoice a cash-in entry was posted for, or None."""
+    m = re.match(r"(?:Deposit — )?Invoice (\S+) — ", description or "")
+    row = m and next(iter(_rows("SELECT id FROM invoices WHERE number = ?", (m.group(1),))), None)
+    return get_invoice(row["id"]) if row else None
+
+
+def paid_receipt_number(invoice_number: str):
+    """The receipt already issued for an invoice settled in one payment. Only
+    looks it up: printing an invoice never uses up a receipt number."""
+    payments = invoice_payments().get(invoice_number, [])
+    if len(payments) != 1:
+        return None
+    row = _rows("SELECT number FROM documents WHERE kind = 'receipt' AND ref_id = ?", (payments[0]["id"],))
+    return row[0]["number"] if row else None
+
+
 def list_assets():
     return _rows("SELECT * FROM assets ORDER BY id DESC")
 

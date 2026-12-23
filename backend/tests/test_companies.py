@@ -86,13 +86,21 @@ def test_records_and_numbering_stay_apart(app):
     assert os.path.basename(storage.db_path("cts")) == "company-cts.db"
 
 
+def unpaid_invoice_html(c, co="cts"):
+    iid = c.post(f"/api/invoices?co={co}", json=INVOICE, headers=O).json()["id"]
+    html = c.get(f"/api/documents/invoice/{iid}?co={co}").text
+    c.delete(f"/api/invoices/{iid}?co={co}", headers=O)
+    return html
+
+
 def test_documents_carry_the_right_letterhead(app):
     c = client("boss")
     second = c.get("/api/state?co=cts").json()
     iid, tid = second["invoices"][0]["id"], next(t["id"] for t in second["transactions"] if t["type"] == "in")
     html = c.get(f"/api/documents/invoice/{iid}?co=cts").text
     assert "CNC TECHNOLOGY AND SOLUTION" in html and "202603331631 (003918079-P)" in html
-    assert "contact us for payment details" in html
+    assert "PAYMENT</div>" not in html                                # paid: no bank details to pay into
+    assert "contact us for payment details" in unpaid_invoice_html(c)
     receipt = c.get(f"/api/documents/receipt/{tid}?co=cts").text
     assert "CTS-RCP-001" in receipt
     q = c.post("/api/quotes/preview?co=cts", json={"company": "X", "show_address": True, "items": [
@@ -103,7 +111,8 @@ def test_documents_carry_the_right_letterhead(app):
         for private in ("name", "short_name", "reg_no", "bank_account_no", "phone", "email"):
             assert first[private] not in page, private
     old = c.get(f"/api/documents/invoice/{c.get('/api/state').json()['invoices'][0]['id']}").text
-    assert first["name"] in old and first["bank_account_no"] in old and "CNC TECHNOLOGY" not in old
+    assert first["bank_account_no"] in unpaid_invoice_html(c, "cnc")
+    assert first["name"] in old and "CNC TECHNOLOGY" not in old
 
 
 def test_hrdc_and_form_b_only_where_they_apply(app):
@@ -209,8 +218,7 @@ def test_company_details_can_be_edited(app):
     # a nickname never replaces the registered name on a document
     q = c.post("/api/quotes/preview?co=cts", json={"company": "X", "items": []}, headers=O).json()["html"]
     assert "CNC TECHNOLOGY AND SOLUTION" in q and "Intelligence" not in q
-    iid = c.get("/api/state?co=cts").json()["invoices"][0]["id"]
-    assert "CIMB" in c.get(f"/api/documents/invoice/{iid}?co=cts").text
+    assert "CIMB" in unpaid_invoice_html(c)
     assert c.get("/api/company").json()["bank_name"] == companies.DEFAULTS["cnc"]["bank_name"]
     png = io.BytesIO(); Image.new("RGB", (40, 20), "red").save(png, "PNG")
     main_logo = c.get("/api/company").json()["logo_uri"]
