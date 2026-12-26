@@ -42,6 +42,10 @@ Rules:
 - Pick the single closest category from the allowed list — never invent a new one.
 - If you cannot confidently find an amount, set "amount" to null and explain
   nothing else — the amount field alone signals a failed extraction.
+- "amount" is in Malaysian ringgit. If the receipt is in another currency
+  (USD, SGD, ...), use the ringgit amount from the caption or the receipt.
+  If no ringgit amount is given, set "amount" to null. Never convert it
+  yourself, and never return the foreign figure.
 
 Revenue classification (this business's income streams):
 - "Course Revenue"     = fees for a structured multi-session course/class:
@@ -60,6 +64,11 @@ Loans (never income or expense):
   (e.g. "TEKUN", "loan disbursement", "financing").
 - "Loan Repayment" = the principal part of a loan instalment paid OUT.
 - "Loan Interest"  = interest / profit charges / fees on a loan, paid OUT.
+Expense classification:
+- "Software Subscription" = software, apps and online services paid for by the
+  month, year or credit: Zoom, Claude (Anthropic) and other AI tools, Canva,
+  web hosting, domain names.
+- "Supplies"              = physical items such as stationery or equipment.
 When the memo names a course ("Vibe Coding", "Python") choose Course Revenue;
 when it says "AI for ..." or "workshop" choose Workshop Revenue.
 """

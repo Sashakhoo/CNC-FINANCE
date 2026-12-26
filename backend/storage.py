@@ -23,7 +23,7 @@ KNOWN_EXPENSE_CODES = {
     "Referral Expense": "6005", "Marketing": "6006", "Merchandise": "6007",
     "Courier/Postage": "6008", "Owner Withdrawal": "6009", "Refund Given": "6010",
     "Payment Gateway": "6011", "Printing": "6012", "Statutory Contributions": "6013",
-    "Other Expense": "6099",
+    "Software Subscription": "6014", "Other Expense": "6099",
 }
 KNOWN_INCOME_CODES = {
     "Course Revenue": "4001", "Consulting Revenue": "4002", "Referral Income": "4003",

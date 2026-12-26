@@ -860,7 +860,9 @@ async def telegram_webhook(request: Request):
         return {"ok": True}
 
     if not parsed.get("amount"):
-        await tg_send_message(chat_id, "🤔 I couldn't confidently find an amount in that — try rephrasing with the figure spelled out, e.g. \"RM250\".")
+        await tg_send_message(chat_id, "🤔 I couldn't confidently find an amount in that — try rephrasing with the figure spelled out, e.g. \"RM250\".\n\n"
+                              "If the receipt is in US dollars or another currency, send it again with the ringgit amount "
+                              "from your bank or card statement as the caption, e.g. \"RM95.20 Claude\".")
         return {"ok": True}
 
     key = f"{chat_id}:{msg['message_id']}"
