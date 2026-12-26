@@ -25,6 +25,8 @@ backend/
   seed.py                 one-time historical seed (Apr–Aug 2026)
   gemini_parser.py        Gemini text/photo extraction (bot)
   receipts.py             Receipt vault: originals kept beside the database (receipt_files/)
+  borang_b.py             Borang B draft: capital allowance, reliefs, tax by LHDN field number
+  reminders.py            Telegram tax, SSM and domain renewal reminders (needs ALLOWED_USER_IDS)
   pdf_generator.py        WeasyPrint receipt/voucher/invoice templates
   requirements.txt
   .env.example

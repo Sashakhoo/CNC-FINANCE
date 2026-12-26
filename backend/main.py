@@ -8,10 +8,11 @@ Deploy: same GitHub + Railway pipeline as your other bots. Set the env
 vars from .env.example in Railway's dashboard, then run the /set-webhook
 step described in README.md once after deploying.
 """
+import asyncio
 import os
 import re
 from html import escape
-from datetime import date as _date
+from datetime import date as _date, datetime as _datetime
 
 import pathlib
 
@@ -30,6 +31,7 @@ import pdf_generator
 import lms_sync
 import receipts
 import borang_b
+import reminders
 import stamp_store
 import stamp_api
 import quote_store
@@ -114,6 +116,7 @@ def on_startup():
     quote_store.init_db()
     receipts.init_db()
     borang_b.init_db()
+    reminders.init_db()
     auth.seed_users()
     if seed.seed_if_empty():
         print("Seeded historical ledger (Apr-Aug 2026) into an empty database.")
@@ -131,6 +134,25 @@ def on_startup():
                 borang_b.init_db()
                 stamp_store.init_db()
                 stamp_api.seed_defaults()
+
+
+async def _reminder_loop():
+    while True:
+        try:
+            await reminders.run(tg_send_message, ALLOWED_USER_IDS)
+        except Exception as e:
+            print(f"reminder check failed: {type(e).__name__}")
+        await asyncio.sleep(15 * 60)
+
+
+@app.on_event("startup")
+async def start_reminders():
+    if not TELEGRAM_TOKEN:
+        return
+    if not ALLOWED_USER_IDS:
+        print("Tax reminders are off: set ALLOWED_USER_IDS so the bot knows who to remind.")
+        return
+    app.state.reminders = asyncio.create_task(_reminder_loop())    # keep a reference, or it can be collected
 
 
 app.include_router(api_router)
@@ -263,6 +285,42 @@ def format_missing_receipts(year: int) -> str:
     return (f"📎 <b>{len(rows)} expense(s) in {year} have no receipt</b> "
             f"(RM {sum(t['amount'] for t in rows):,.2f})\n\n" + "\n".join(lines) + more +
             f"\n\nSend the photo or PDF with the number as the caption, e.g. <code>#{rows[0]['id']}</code>")
+
+
+def reminder_command(text: str) -> str:
+    command, *args = text.split()
+    command, arg = command.split("@")[0], (args[0].lower() if args else "")
+    today = _datetime.now(reminders.TZ).date()
+    if command == "/cp500":
+        if arg not in ("on", "off"):
+            return "Send <code>/cp500 on</code> if LHDN sent you a CP500 notice, or <code>/cp500 off</code> to stop."
+        reminders.set_cp500(arg == "on")
+        return f"CP500 reminders are {arg}.\n\n" + reminders.overview(today)
+    if command == "/renewal":
+        # The name may have spaces; the last word is the date or "off".
+        name, when = " ".join(args[:-1])[:80], args[-1].lower() if args else ""
+        if name and when == "off":
+            found = reminders.remove_renewal(name)
+            return f"Removed {escape(name)}." if found else f"{escape(name)} isn't on the list. Send <code>/deadlines</code> to see it."
+        try:
+            expires = _date.fromisoformat(when)
+        except ValueError:
+            expires = None
+        if not name or not expires or expires < today:
+            return ("Send a name and its coming expiry date, e.g. <code>/renewal codencode.my 2029-11-11</code>, "
+                    "or <code>/renewal codencode.my off</code> to stop.")
+        reminders.set_renewal(name, expires)
+        return f"✅ I'll remind you before {escape(name)} expires on {expires.day} {expires:%B %Y}."
+    if command == "/filed":
+        if not re.fullmatch(r"20\d\d", arg) or int(arg) > today.year:
+            return f"Send the year you filed for, e.g. <code>/filed {today.year - 1}</code>."
+        undo = len(args) > 1 and args[1].lower() == "undo"
+        reminders.set_filed(int(arg), not undo)
+        return (f"Borang B reminders for {arg} are back on." if undo else
+                f"✅ Borang B for {arg} marked as filed. No more reminders for it.\n"
+                f"Keep the acknowledgement and all receipts for 7 years.\n"
+                f"Sent by mistake? <code>/filed {arg} undo</code>")
+    return reminders.overview(today)
 
 
 async def attach_to_existing(chat_id, tx_id: int, data: bytes):
@@ -492,6 +550,7 @@ async def telegram_webhook(request: Request):
             "loadinginterestexe@gmail.com</code> — I'll read it either way.\n\n"
             "<b>Mark an invoice paid</b> (posts the income transaction + clears their balance):\n"
             "<code>/paid INV-164</code> (or just <code>/paid 164</code>)\n\n"
+            "<b>Tax and renewal dates</b>: <code>/deadlines</code> (reminders come by themselves)\n\n"
             "<b>New student</b> (creates/enrolls in the LMS — Chinese or English labels, any order):\n"
             "<code>/student\n姓名：许玟涵 Koh Wen Han\n电话号码：0108212528\n"
             "邮件：whkoh12@gmail.com\ncourse : AI for workplace\n"
@@ -507,6 +566,10 @@ async def telegram_webhook(request: Request):
     if "text" in msg and msg["text"].startswith("/receipts"):
         arg = msg["text"][len("/receipts"):].strip()
         await tg_send_message(chat_id, format_missing_receipts(int(arg) if re.fullmatch(r"\d{4}", arg) else _date.today().year))
+        return {"ok": True}
+
+    if "text" in msg and re.match(r"/(deadlines|cp500|filed|renewal)\b", msg["text"]):
+        await tg_send_message(chat_id, reminder_command(msg["text"]))
         return {"ok": True}
 
     if "text" in msg and msg["text"].startswith("/student"):
