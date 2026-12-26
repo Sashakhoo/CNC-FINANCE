@@ -73,54 +73,6 @@ def contact_line(biz: dict) -> str:
     return " • ".join(x for x in (biz["phone"], biz["email"]) if x)
 
 
-MINT = "#12d69a"
-INK = "#15141a"
-
-BASE_CSS = f"""
-@page {{ size: A4; margin: 40px 46px 44px 46px; }}
-* {{ box-sizing: border-box; }}
-body {{ font-family: 'DejaVu Sans Mono', 'Courier New', 'Noto Sans CJK SC', monospace; color: {INK};
-        font-size: 9pt; line-height: 1.5; }}
-.head {{ display: flex; justify-content: space-between; align-items: flex-start; }}
-.head .logo {{ height: 22px; margin-bottom: 10px; }}
-.biz-name {{ font-weight: bold; font-size: 11pt; letter-spacing: 0.5px; }}
-.biz-line {{ font-size: 7.5pt; color: #555; }}
-.doc-side {{ text-align: right; min-width: 210px; }}
-.doc-type {{ font-weight: bold; font-size: 20pt; letter-spacing: 3px; }}
-.doc-no {{ font-weight: bold; font-size: 10pt; margin-top: 6px; }}
-.doc-meta {{ font-size: 8pt; color: #555; margin-top: 4px; }}
-.status {{ display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 100px;
-          font-size: 7.5pt; font-weight: bold; letter-spacing: 0.5px; }}
-.status.paid {{ background: {MINT}; color: #063d2c; }}
-.status.pending {{ background: #ffe08a; color: #4a3402; }}
-.rule {{ height: 6px; background: {INK}; margin: 14px 0 18px; }}
-.rule.mint {{ background: {MINT}; }}
-h2.sec {{ font-size: 8pt; font-weight: bold; letter-spacing: 1px; margin: 20px 0 6px;
-          padding-bottom: 5px; border-bottom: 2px solid {MINT}; }}
-.party-name {{ font-weight: bold; font-size: 10.5pt; margin-bottom: 2px; }}
-.muted {{ color: #555; }}
-table.items {{ width: 100%; border-collapse: collapse; margin-top: 4px; }}
-table.items th {{ background: {MINT}; color: #063d2c; text-align: left; padding: 7px 10px;
-                  font-size: 8pt; letter-spacing: 0.5px; }}
-table.items th.r, table.items td.r {{ text-align: right; }}
-table.items td {{ padding: 9px 10px; border-bottom: 1px solid #e6e2d6; vertical-align: top; }}
-.subnote {{ color: #555; font-size: 8pt; margin-top: 6px; }}
-.totals {{ margin-top: 10px; }}
-.totals .row {{ display: flex; justify-content: space-between; padding: 6px 10px; font-size: 9pt; }}
-.totals .row.grand {{ font-weight: bold; border-top: 1px solid #cfcabb; }}
-.totals .row.due {{ background: {MINT}; color: #063d2c; font-weight: bold; margin-top: 4px;
-                    padding: 9px 10px; }}
-.pay-grid {{ display: grid; grid-template-columns: 120px 1fr; row-gap: 3px; font-size: 8.5pt; }}
-.pay-grid b {{ font-weight: bold; }}
-.terms {{ font-size: 8pt; color: #555; margin-top: 12px; }}
-.sig-row {{ display: flex; gap: 40px; margin-top: 46px; }}
-.sig {{ flex: 1; border-top: 1px solid {INK}; padding-top: 5px; font-size: 8pt; color: #555; }}
-.foot {{ margin-top: 26px; padding-top: 12px; border-top: 1px solid #e6e2d6;
-         text-align: center; font-size: 7.5pt; color: #777; line-height: 1.7; }}
-.foot .strong {{ color: {INK}; font-weight: bold; }}
-"""
-
-
 def _esc(v) -> str:
     return _html.escape(str(v if v is not None else ""))
 
@@ -138,131 +90,9 @@ def _rm(n) -> str:
     return f"RM {float(n):,.2f}"
 
 
-def _header(doc_type: str, doc_no: str, meta_rows: list, status: tuple | None) -> str:
-    biz = _biz()
-    addr = "<br>".join(_esc(l) for l in biz["address"].splitlines())
-    logo_uri = _companies().logo_uri()
-    logo = f'<img class="logo" src="{logo_uri}">' if logo_uri else ""
-    meta = "".join(f"<div>{_esc(k)}: <b>{_esc(v)}</b></div>" for k, v in meta_rows)
-    status_html = ""
-    if status:
-        label, cls = status
-        status_html = f'<div class="doc-meta">Status: <span class="status {cls}">{_esc(label)}</span></div>'
-    return f"""
-    <div class="head">
-      <div>
-        {logo}
-        <div class="biz-name">{_esc(biz["name"])}</div>
-        <div class="biz-line">{_esc(ssm_line(biz))}</div>
-        <div class="biz-line">{addr}</div>
-        <div class="biz-line">{_esc(contact_line(biz))}</div>
-        <div class="biz-line">{_esc(biz["website"])}</div>
-      </div>
-      <div class="doc-side">
-        <div class="doc-type">{_esc(doc_type)}</div>
-        <div class="doc-no">{_esc(doc_no)}</div>
-        <div class="doc-meta">{meta}</div>
-        {status_html}
-      </div>
-    </div>
-    <div class="rule"></div>
-    """
-
-
-def _party_block(label: str, name: str, lines: list) -> str:
-    extra = "".join(f'<div class="muted">{_esc(l)}</div>' for l in lines if l)
-    return f'<h2 class="sec">{_esc(label)}</h2><div class="party-name">{_esc(name)}</div>{extra}'
-
-
-def _items_table(rows: list, subnotes: list) -> str:
-    body = ""
-    for desc, qty, unit, amt in rows:
-        body += (f'<tr><td>{_esc(desc)}</td><td class="r">{_esc(qty)}</td>'
-                 f'<td class="r">{_rm(unit)}</td><td class="r">{_rm(amt)}</td></tr>')
-    notes = "".join(f'<div class="subnote">{_esc(n)}</div>' for n in subnotes if n)
-    return f"""
-    <h2 class="sec">{"COURSE / SERVICE" if _biz()["is_main"] else "SERVICE"}</h2>
-    <table class="items">
-      <tr><th>Description</th><th class="r">Qty</th><th class="r">Unit Price</th><th class="r">Amount</th></tr>
-      {body}
-    </table>
-    {notes}
-    """
-
-
-def _totals(subtotal: float, total: float, paid: float | None, due_label: str, due: float | None,
-           discount_pct: float = 0.0, tax_pct: float = 0.0, paid_label: str = "Amount Paid:",
-           paid_rows: list = None) -> str:
-    rows = [f'<div class="row"><span>Subtotal:</span><span>{_rm(subtotal)}</span></div>']
-    if discount_pct:
-        discount_amt = subtotal * discount_pct / 100
-        rows.append(f'<div class="row"><span>Discount {discount_pct:g}%:</span><span>-{_rm(discount_amt)}</span></div>')
-    if tax_pct:
-        after_discount = subtotal * (1 - (discount_pct or 0) / 100)
-        tax_amt = after_discount * tax_pct / 100
-        rows.append(f'<div class="row"><span>Tax {tax_pct:g}%:</span><span>+{_rm(tax_amt)}</span></div>')
-    rows.append(f'<div class="row grand"><span>Total:</span><span>{_rm(total)}</span></div>')
-    if paid_rows:                      # e.g. deposit + balance, shown separately
-        for label, value in paid_rows:
-            rows.append(f'<div class="row"><span>{_esc(label)}</span><span>{_rm(value)}</span></div>')
-    elif paid is not None:
-        rows.append(f'<div class="row"><span>{_esc(paid_label)}</span><span>{_rm(paid)}</span></div>')
-    if due is not None:
-        rows.append(f'<div class="row due"><span>{_esc(due_label)}</span><span>{_rm(due)}</span></div>')
-    return f'<h2 class="sec">AMOUNT</h2><div class="totals">{"".join(rows)}</div>'
-
-
-def _remarks_block(remarks: str) -> str:
-    if not remarks:
-        return ""
-    return f'<h2 class="sec">REMARKS</h2><div class="muted">{_esc(remarks)}</div>'
-
-
-def _payment_block(reference: str) -> str:
-    biz = _biz()
-    bank = {"Bank": biz["bank_name"], "Account Name": biz["bank_account_name"], "Account No.": biz["bank_account_no"]}
-    if not biz["bank_account_no"]:           # no account yet: never show another company's
-        bank = {"Bank": "Please contact us for payment details."}
-    cells = "".join(f"<b>{_esc(k)}:</b><span>{_esc(v)}</span>" for k, v in bank.items())
-    cells += f'<b>Reference:</b><span>{_esc(reference)}</span>'
-    return f'<h2 class="sec">PAYMENT</h2><div class="pay-grid">{cells}</div>'
-
-
-def _footer(doc_no: str, extra_terms: str = "", payment_terms: bool = True,
-            thanks: str = None) -> str:
-    biz = _biz()
-    if thanks is None:
-        thanks = "Thank you for learning with us!" if biz["is_main"] else "Thank you for your business!"
-    reach = " • ".join(x for x in (biz["website"], biz["email"], biz["phone"]) if x)
-    today = _date.today().strftime("%d %B %Y")
-    standard_terms = (
-        '<div><b>Payment Terms:</b> Payment is due within 14 days from the issue date.</div>'
-        '<div><b>Proof of Payment:</b> Kindly send your payment receipt via WhatsApp or email after payment.</div>'
-    ) if payment_terms else ""
-    return f"""
-    <div class="terms">
-      {extra_terms}
-      {standard_terms}
-    </div>
-    <div class="foot">
-      <div><span class="strong">{_esc(biz["name"])}</span> • SSM No.: {_esc(biz["reg_no"])}</div>
-      <div>{_esc(reach)}</div>
-      {f"<div>{_esc(thanks)}</div>" if thanks else ""}
-      <div><i>This is a computer-generated document. No signature is required.</i></div>
-      <div>{_esc(doc_no)} • Generated {today}</div>
-    </div>
-    """
-
-
-def _page(*sections: str) -> bytes:
-    body = "".join(sections)
-    return _render(f"<html><head><meta charset='utf-8'><style>{BASE_CSS}</style></head>"
-                   f"<body>{body}</body></html>")
-
-
-# --- invoice and receipt sheet ------------------------------------------------
+# --- the sheet every document here is printed on --------------------------------
 # The owner's own invoice/receipt layout: Space Mono, mint rule, two columns,
-# optional course details. Quotations, vouchers and payslips keep _page().
+# optional course details. (The quotation builder has its own, in quote_pdf.py.)
 
 FONT_DIR = pathlib.Path(__file__).resolve().parent / "fonts"
 
@@ -313,6 +143,19 @@ td, th { padding: 0; vertical-align: top; text-align: left; font-weight: normal;
 .pill { display: inline-block; background: #167a27; color: #fff; font-weight: bold; border-radius: 11pt; padding: 3pt 12pt; }
 .bank td { padding: 1pt 0; }
 .bank td:first-child { width: 110pt; color: #6b6b6b; }
+.box { margin-top: 19pt; }
+.sign { margin-top: 62pt; page-break-inside: avoid; }
+.sign td { width: 50%; }
+.sign div { border-top: .75pt solid #111; padding-top: 5pt; margin-right: 18pt; }
+.lines tr.sub td { color: #555; font-size: 8.25pt; padding: 1.5pt 8pt 1.5pt 0; border-bottom: none; }
+.lines tr.sub td.i { padding-left: 14pt; }
+.lines tr.sub td.r { padding-right: 0; }
+.lines tr.total td { font-weight: bold; }
+.lines tr.key td { font-weight: bold; background: #effcf9; color: #00866b; }
+.lines.tight { margin-top: 0; }
+.lines.tight td { padding-top: 4pt; padding-bottom: 4pt; }
+.lines .nw { white-space: nowrap; }
+.warn { margin: 0; padding-left: 14pt; }
 .foot { position: running(foot); border-top: .75pt solid #e5e5e5; padding-top: 10pt; text-align: center;
         font-size: 7.875pt; line-height: 12.6pt; color: #666; }
 """
@@ -356,6 +199,13 @@ def _sheet_head(kind: str, no: str, meta: list) -> str:
       <td class="r"><div class="no">{_esc(no)}</div><div class="small">{rows}</div></td></tr></table>"""
 
 
+def _sheet_columns(label: str, name: str, details: list, right_label: str, right: str) -> str:
+    left = "".join(f'<div class="pre">{_esc(d)}</div>' for d in details if d)
+    return f"""<table class="parties"><tr>
+        <td><div class="lbl">{_esc(label)}</div><div class="name">{_esc(name)}</div>{left}</td>
+        <td><div class="lbl">{_esc(right_label)}</div>{right}</td></tr></table>"""
+
+
 def _sheet_parties(label: str, name: str, details: list, courses: list, note: str = "") -> str:
     main = _biz()["is_main"]
     right, courses = "", list(dict.fromkeys(courses))
@@ -367,10 +217,32 @@ def _sheet_parties(label: str, name: str, details: list, courses: list, note: st
         right += f"<div>and {more} more</div>"
     if note:
         right += f"<div>{_esc(note)}</div>"
-    left = "".join(f'<div class="pre">{_esc(d)}</div>' for d in details if d)
-    return f"""<table class="parties"><tr>
-        <td><div class="lbl">{_esc(label)}</div><div class="name">{_esc(name)}</div>{left}</td>
-        <td><div class="lbl">{"COURSE" if main else "SERVICE"}</div>{right}</td></tr></table>"""
+    return _sheet_columns(label, name, details, "COURSE" if main else "SERVICE", right)
+
+
+def _sheet_lines(head: list, rows: list) -> str:
+    """head: (title, is it a number?). Cells are text; the first column is bold."""
+    th = "".join(f'<th{" class=r" if num else ""}>{_esc(t)}</th>' for t, num in head)
+    body = "".join("<tr>" + "".join(
+        f'<td class="r nw">{_esc(c)}</td>' if num else f"<td>{f'<b>{_esc(c)}</b>' if i == 0 else _esc(c)}</td>"
+        for i, (c, (_, num)) in enumerate(zip(row, head))) + "</tr>" for row in rows)
+    return f'<table class="lines"><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table>'
+
+
+def _sheet_sums(sums: list, due_label: str = "", due=None) -> str:
+    """sums: (label, text, class). `due` is the highlighted line at the end."""
+    rows = "".join(f'<tr class="{c}"><td>{_esc(k)}</td><td class="r">{_esc(v)}</td></tr>' for k, v, c in sums)
+    box = "" if due is None else (f'<table class="due"><tr><td>{_esc(due_label)}</td>'
+                                  f'<td class="r">{_rm(due)}</td></tr></table>')
+    return f'<div class="sums"><table>{rows}</table>{box}</div>'
+
+
+def _sheet_amount(label: str, amount: float, pill: str = "") -> str:
+    tag = f'<td class="r"><span class="pill">{_esc(pill)}</span></td>' if pill else ""
+    return f"""<table class="paid-box"><tr><td>
+              <div>{_esc(label)}</div><div class="big">{_rm(amount)}</div>
+              <div>Ringgit Malaysia: {_esc(amount_in_words(amount))}</div>
+            </td>{tag}</tr></table>"""
 
 
 def _sheet_outline(courses: list) -> str:
@@ -386,7 +258,7 @@ def _sheet_outline(courses: list) -> str:
     return out
 
 
-def _sheet_payment(reference: str) -> str:
+def _sheet_payment(reference: str, slip: bool = True) -> str:
     biz = _biz()
     rows = [("Bank", biz["bank_name"]), ("Account name", biz["bank_account_name"]),
             ("Account no.", biz["bank_account_no"])]
@@ -395,8 +267,8 @@ def _sheet_payment(reference: str) -> str:
     rows.append(("Reference", reference))
     cells = "".join(f"<tr><td>{_esc(k)}</td><td>{_esc(v)}</td></tr>" for k, v in rows)
     return (f'<div style="page-break-inside: avoid"><div class="lbl">PAYMENT</div><table class="bank">{cells}</table>'
-            '<div class="small" style="margin-top: 6pt">Please send your payment slip by WhatsApp or email '
-            'after payment.</div></div>')
+            + ('<div class="small" style="margin-top: 6pt">Please send your payment slip by WhatsApp or email '
+               'after payment.</div>' if slip else "") + "</div>")
 
 
 def _sheet(title: str, *sections: str, thanks: str) -> bytes:
@@ -409,6 +281,13 @@ def _sheet(title: str, *sections: str, thanks: str) -> bytes:
       <div>{_esc(address)}</div><div>{_esc(reach)}</div><div>{_esc(thanks)}</div></div>"""
     return _render(f"<html><head><meta charset='utf-8'><title>{_esc(title)}</title><style>{SHEET_CSS}</style></head>"
                    f"<body>{foot}{''.join(sections)}</body></html>")
+
+
+ITEM_HEAD = [("DESCRIPTION", False), ("QTY", True), ("UNIT (RM)", True), ("AMOUNT (RM)", True)]
+
+
+def _item_cells(rows: list) -> list:
+    return [(d, q, f"{float(u):,.2f}", f"{float(t):,.2f}") for d, q, u, t in rows]
 
 
 # --- public API -------------------------------------------------------------
@@ -429,10 +308,7 @@ def render_receipt_pdf(receipt_no: str, date: str, payer: str, description: str,
         _sheet_head("Official Receipt", receipt_no, [("Issued", _fmt_date(date))]),
         _sheet_parties("RECEIVED FROM", payer or "—", [], lines, note),
         _sheet_outline(lines),
-        f"""<table class="paid-box"><tr><td>
-              <div>Amount Paid</div><div class="big">{_rm(amount)}</div>
-              <div>Ringgit Malaysia: {_esc(amount_in_words(amount))}</div>
-            </td><td class="r"><span class="pill">PAID</span></td></tr></table>""",
+        _sheet_amount("Amount Paid", amount, "PAID"),
         thanks="This is an official receipt. Please retain for your records.",
     )
 
@@ -487,19 +363,14 @@ def render_invoice_pdf(invoice_no: str, contact: str, date: str, due: str, amoun
     meta += [(k, v) for k, v in (("Reference", reference_no), ("Sales type", sales_type),
                                  ("Sales person", sales_person)) if v]
     lines = [r[0] for r in rows]
-    body = "".join(f'<tr><td><b>{_esc(d)}</b></td><td class="r">{_esc(q)}</td>'
-                   f'<td class="r">{float(u):,.2f}</td><td class="r">{float(t):,.2f}</td></tr>' for d, q, u, t in rows)
-    sum_rows = "".join(f'<tr class="{c}"><td>{_esc(k)}</td><td class="r">{v}</td></tr>' for k, v, c in sums)
     return _sheet(
         invoice_no,
         _sheet_head("Invoice", invoice_no, meta),
         _sheet_parties("BILL TO", company or contact or "—",
                        [attention and f"Attn: {attention}", address, email, phone], lines),
         _sheet_outline(lines),
-        f"""<table class="lines"><thead><tr><th>DESCRIPTION</th><th class="r">QTY</th>
-              <th class="r">UNIT (RM)</th><th class="r">AMOUNT (RM)</th></tr></thead><tbody>{body}</tbody></table>
-            <div class="sums"><table>{sum_rows}</table>
-              <table class="due"><tr><td>Balance Due</td><td class="r">{_rm(balance)}</td></tr></table></div>""",
+        _sheet_lines(ITEM_HEAD, _item_cells(rows)),
+        _sheet_sums(sums, "Balance Due", balance),
         f'<div class="lbl">REMARKS</div><div class="pre">{_esc(remarks)}</div>' if remarks else "",
         "" if paid else _sheet_payment(invoice_no),
         thanks="Thank you for learning with Codencode." if _biz()["is_main"] else "Thank you for your business.",
@@ -519,47 +390,47 @@ def render_quotation_pdf(quote_no: str, contact: str, date: str, valid_until: st
     total = subtotal * (1 - (discount_pct or 0) / 100) * (1 + (tax_pct or 0) / 100)
     meta = [("Issued", _fmt_date(date))]
     if valid_until:
-        meta.append(("Valid Until", _fmt_date(valid_until)))
-    if reference_no:
-        meta.append(("Reference No", reference_no))
-    if sales_person:
-        meta.append(("Sales Person", sales_person))
-    pill = ("ACCEPTED", "paid") if status == "Accepted" else ("QUOTATION", "pending")
-    validity = (f"This quotation is valid until {_esc(_fmt_date(valid_until))}." if valid_until
+        meta.append(("Valid until", _fmt_date(valid_until)))
+    meta += [(k, v) for k, v in (("Reference", reference_no), ("Sales person", sales_person)) if v]
+    discount = subtotal * (discount_pct or 0) / 100
+    sums = [("Subtotal", _rm(subtotal), "")] if discount or tax_pct else []
+    if discount:
+        sums.append((f"Discount {discount_pct:g}%", f"- {_rm(discount)}", ""))
+    if tax_pct:
+        sums.append((f"Tax {tax_pct:g}%", _rm((subtotal - discount) * tax_pct / 100), ""))
+    validity = (f"This quotation is valid until {_fmt_date(valid_until)}." if valid_until
                 else "This quotation is valid for 14 days from the issue date.")
-    return _page(
-        _header("QUOTATION", quote_no, meta, pill),
-        _party_block("QUOTED TO", company or contact or "—",
-                     [attention and f"Attn: {attention}", address, email, phone]),
-        _items_table(rows, []),
-        _totals(subtotal, total, None, "Quotation Total:", total, discount_pct, tax_pct),
-        _remarks_block(remarks),
-        _payment_block(quote_no),
-        _footer(quote_no, payment_terms=False, extra_terms=(
-            f'<div><b>Quotation Validity:</b> {validity}</div>'
-            '<div><b>Confirmation:</b> Kindly confirm acceptance via WhatsApp or email to proceed with scheduling.</div>'
-        )),
+    lines = [r[0] for r in rows]
+    return _sheet(
+        quote_no,
+        _sheet_head("Quotation (accepted)" if status == "Accepted" else "Quotation", quote_no, meta),
+        _sheet_parties("QUOTED TO", company or contact or "—",
+                       [attention and f"Attn: {attention}", address, email, phone], lines),
+        _sheet_outline(lines),
+        _sheet_lines(ITEM_HEAD, _item_cells(rows)),
+        _sheet_sums(sums, "Quotation Total", total),
+        f'<div class="lbl">REMARKS</div><div class="pre">{_esc(remarks)}</div>' if remarks else "",
+        f'<div class="small" style="margin-top: 10pt">{_esc(validity)} To go ahead, please confirm by WhatsApp or email.</div>',
+        _sheet_payment(quote_no, slip=False),
+        thanks="Thank you for considering Codencode." if _biz()["is_main"] else "Thank you for your interest.",
     )
 
 
 def render_voucher_pdf(voucher_no: str, voucher_type: str, date: str, party: str,
                        description: str, category: str, amount: float) -> bytes:
-    is_payment = voucher_type == "payment"
-    doc_type = "PAYMENT VOUCHER" if is_payment else "CASH VOUCHER"
-    party_label = "PAID TO" if is_payment else "RECEIVED FROM"
-    due_label = "Amount Paid:" if is_payment else "Amount Received:"
-    sig = ""
-    if is_payment:
-        sig = ('<div class="sig-row"><div class="sig">Prepared By</div>'
-               '<div class="sig">Approved By</div></div>')
-    return _page(
-        _header(doc_type, voucher_no, [("Date", _fmt_date(date))], None),
-        _party_block(party_label, party or "—", [f"Account / Category: {category}"]),
-        _items_table([(description, 1, amount, amount)], []),
-        _totals(amount, amount, None, due_label, amount),
-        _payment_block(voucher_no) if not is_payment else "",
-        sig,
-        _footer(voucher_no),
+    """"payment" = money paid out; "cash" = money received."""
+    out = voucher_type == "payment"
+    sign = ('<table class="sign"><tr><td><div class="small">Prepared by</div></td>'
+            '<td><div class="small">Approved by</div></td></tr></table>') if out else ""
+    return _sheet(
+        voucher_no,
+        _sheet_head("Payment Voucher" if out else "Cash Voucher", voucher_no, [("Date", _fmt_date(date))]),
+        _sheet_columns("PAID TO" if out else "RECEIVED FROM", party or "—", [],
+                       "CATEGORY", f'<div class="name">{_esc(category)}</div>'),
+        _sheet_lines([("DESCRIPTION", False), ("AMOUNT (RM)", True)], [(description, f"{float(amount):,.2f}")]),
+        _sheet_amount("Amount Paid" if out else "Amount Received", amount, "PAID" if out else "RECEIVED"),
+        sign,
+        thanks="Please retain this voucher for your records.",
     )
 
 # NOTE: certificates are NOT generated here. learn.codencode.my already
@@ -575,11 +446,6 @@ def render_voucher_pdf(voucher_no: str, voucher_type: str, date: str, party: str
 # Unlike certificates, payslips are entirely this system's own record (no
 # external system already issues them), so generating them here is correct.
 
-def _payslip_row(label: str, value, bold: bool = False) -> str:
-    cls = ' style="font-weight:bold;"' if bold else ""
-    return f'<div class="row"{cls}><span>{_esc(label)}:</span><span>{_rm(value)}</span></div>'
-
-
 def render_payslip_pdf(payslip_no: str, period_label: str, teacher: dict, item: dict) -> bytes:
     """teacher: a storage.get_teacher()-shaped dict (name/employment_type/
     epf_no/socso_no). item: a storage.get_payroll_items()-shaped row (gross/
@@ -590,57 +456,32 @@ def render_payslip_pdf(payslip_no: str, period_label: str, teacher: dict, item: 
     slip just shows gross = net with no statutory section — it's really a
     payment advice rather than a payslip, but uses the same layout."""
     is_employee = teacher.get("employment_type") == "employee"
-    meta_rows = [("Period", period_label), ("Date", _fmt_date(_date.today().isoformat()))]
-    id_lines = [f"Employment: {'Employee' if is_employee else 'Freelance / Contract'}"]
-    if is_employee and teacher.get("epf_no"):
-        id_lines.append(f"EPF No.: {teacher['epf_no']}")
-    if is_employee and teacher.get("socso_no"):
-        id_lines.append(f"SOCSO No.: {teacher['socso_no']}")
-
-    earnings_rows = f'<tr><td>{_esc(item.get("description") or "Wages")}</td>' \
-                    f'<td class="r">{_esc(item.get("qty", 1))}</td>' \
-                    f'<td class="r">{_rm(item.get("rate", 0))}</td>' \
-                    f'<td class="r">{_rm(item["gross"])}</td></tr>'
-    earnings_table = f"""
-    <h2 class="sec">EARNINGS</h2>
-    <table class="items">
-      <tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
-      {earnings_rows}
-    </table>
-    """
-
-    deductions_html = ""
+    details = ["Employee" if is_employee else "Freelance / Contract"]
     if is_employee:
-        deductions_html = f"""
-        <h2 class="sec">STATUTORY DEDUCTIONS (EMPLOYEE SHARE)</h2>
-        <div class="totals">
-          {_payslip_row("EPF", item["epf_employee"])}
-          {_payslip_row("SOCSO", item["socso_employee"])}
-          {_payslip_row("EIS", item["eis_employee"])}
-          {_payslip_row("PCB (income tax)", item["pcb"])}
-        </div>
-        <h2 class="sec">EMPLOYER CONTRIBUTIONS (not deducted from pay)</h2>
-        <div class="totals">
-          {_payslip_row("EPF", item["epf_employer"])}
-          {_payslip_row("SOCSO", item["socso_employer"])}
-          {_payslip_row("EIS", item["eis_employer"])}
-        </div>
-        """
-
-    net_html = f"""
-    <div class="totals" style="margin-top:10px;">
-      <div class="row due"><span>Net Pay:</span><span>{_rm(item["net"])}</span></div>
-    </div>
-    """
-
-    return _page(
-        _header("PAYSLIP", payslip_no, meta_rows, None),
-        _party_block("PAID TO", teacher.get("name") or "—", id_lines),
-        earnings_table,
-        deductions_html,
-        net_html,
-        _footer(payslip_no, payment_terms=False),
+        details += [f"{label} {teacher[key]}" for label, key in (("EPF No.", "epf_no"), ("SOCSO No.", "socso_no"))
+                    if teacher.get(key)]
+    deductions = ""
+    if is_employee:
+        rows = [("EPF", "epf"), ("SOCSO", "socso"), ("EIS", "eis")]
+        money = lambda v: f"{float(v):,.2f}"
+        table = [(n, money(item[f"{k}_employee"]), money(item[f"{k}_employer"])) for n, k in rows]
+        table.append(("PCB (income tax)", money(item["pcb"]), "-"))
+        deductions = (_sheet_lines([("STATUTORY", False), ("DEDUCTED FROM PAY (RM)", True), ("PAID BY EMPLOYER (RM)", True)], table)
+                      + _sheet_sums([("Gross pay", _rm(item["gross"]), ""),
+                                     ("Total deductions", f"- {_rm(float(item['gross']) - float(item['net']))}", "")]))
+    return _sheet(
+        payslip_no,
+        _sheet_head("Payslip" if is_employee else "Payment Advice", payslip_no,
+                    [("Issued", _fmt_date(_date.today().isoformat()))]),
+        _sheet_columns("PAID TO", teacher.get("name") or "—", details,
+                       "PERIOD", f'<div class="name">{_esc(period_label)}</div>'),
+        _sheet_lines([("EARNINGS", False), ("QTY", True), ("RATE (RM)", True), ("AMOUNT (RM)", True)],
+                     _item_cells([(item.get("description") or "Wages", item.get("qty", 1), item.get("rate", 0), item["gross"])])),
+        deductions,
+        _sheet_amount("Net Pay", item["net"]),
+        thanks="This is a computer-generated document. No signature is required.",
     )
+
 
 
 def _ws_table(rows: list, head: tuple = ("Form B field", "Amount")) -> str:
@@ -653,21 +494,9 @@ def _ws_table(rows: list, head: tuple = ("Form B field", "Amount")) -> str:
             val = f"({_rm(-amt)})"
         else:
             val = _rm(abs(amt))
-        body += f'<tr class="{cls}"><td>{_esc(label)}</td><td class="r">{val}</td></tr>'
-    return (f'<table class="items ws"><tr><th>{_esc(head[0])}</th><th class="r">{_esc(head[1])}</th></tr>'
+        body += f'<tr class="{cls}"><td class="i">{_esc(label)}</td><td class="r nw">{val}</td></tr>'
+    return (f'<table class="lines tight"><tr><th>{_esc(head[0])}</th><th class="r">{_esc(head[1])}</th></tr>'
             f'{body}</table>')
-
-
-WS_CSS = """
-<style>
-table.ws td { padding: 5px 10px; }
-table.ws td.r { white-space: nowrap; }
-table.ws tr.sub td { color: #555; font-size: 8pt; padding: 2px 10px 2px 26px; border-bottom: none; }
-table.ws tr.total td { font-weight: bold; border-top: 1px solid #cfcabb; }
-table.ws tr.key td { font-weight: bold; background: #e7f9f2; }
-.ws-note { font-size: 7.5pt; color: #555; margin-top: 6px; }
-</style>
-"""
 
 
 def render_form_b_worksheet_pdf(ws: dict) -> bytes:
@@ -741,22 +570,19 @@ def render_form_b_worksheet_pdf(ws: dict) -> bytes:
     ]
 
     body = (
-        WS_CSS
-        + _header("FORM B WORKSHEET", f"Year of Assessment {ya}",
-                  [("Basis period", f"1 Jan – 31 Dec {ya}"), ("Prepared", today)], None)
-        + '<div class="muted">Figures for LHDN MyTax e-Filing (Form B, individual with business income). '
+        _sheet_head("Form B Worksheet", f"YA {ya}", [("Basis period", f"1 Jan – 31 Dec {ya}"), ("Prepared", today)])
+        + '<div class="small box">Figures for LHDN MyTax e-Filing (Form B, individual with business income). '
           'Copy each amount into the matching field. This worksheet is not submitted to LHDN.</div>'
-        + '<h2 class="sec">1. PROFIT &amp; LOSS (FINANCIAL PARTICULARS OF BUSINESS)</h2>' + _ws_table(pl_rows)
-        + '<h2 class="sec">2. BUSINESS INCOME ADJUSTMENT</h2>' + _ws_table(adj_rows)
-        + '<h2 class="sec">3. RELIEFS</h2>' + _ws_table(rel_rows)
-        + '<h2 class="sec">4. TAX COMPUTATION</h2>' + _ws_table(tax_rows)
-        + '<h2 class="sec">5. BALANCE SHEET (FINANCIAL PARTICULARS OF BUSINESS)</h2>' + _ws_table(bs_rows)
-        + '<div class="ws-note">Cash is the ledger balance at year end. Debtors, creditors and fixed assets are the '
+        + '<div class="lbl">1. PROFIT &amp; LOSS (FINANCIAL PARTICULARS OF BUSINESS)</div>' + _ws_table(pl_rows)
+        + '<div class="lbl">2. BUSINESS INCOME ADJUSTMENT</div>' + _ws_table(adj_rows)
+        + '<div class="lbl">3. RELIEFS</div>' + _ws_table(rel_rows)
+        + '<div class="lbl">4. TAX COMPUTATION</div>' + _ws_table(tax_rows)
+        + '<div class="lbl">5. BALANCE SHEET (FINANCIAL PARTICULARS OF BUSINESS)</div>' + _ws_table(bs_rows)
+        + '<div class="small" style="margin-top:6pt">Cash is the ledger balance at year end. Debtors, creditors and fixed assets are the '
           'values currently recorded in the system. Keep receipts for every expense and relief claimed for 7 years. '
           f'Form B for YA {ya} is due 30 June {int(ya) + 1}. Estimate only — confirm on MyTax before submitting.</div>'
-        + _footer(doc_no, payment_terms=False, thanks="")
     )
-    return _page(body)
+    return _sheet(doc_no, body, thanks=f"{doc_no} · Not for submission")
 
 
 def _bb_table(rows: list) -> str:
@@ -764,9 +590,9 @@ def _bb_table(rows: list) -> str:
     out = ""
     for no, label, amt, cls in rows:
         val = "" if amt is None else f"({_rm(-amt)})" if amt < 0 else _rm(amt)
-        out += (f'<tr class="{cls}"><td style="width:46px;"><b>{_esc(no)}</b></td><td>{_esc(label)}</td>'
-                f'<td class="r">{val}</td></tr>')
-    return ('<table class="items ws"><tr><th>Field</th><th>Borang B</th><th class="r">Amount</th></tr>'
+        out += (f'<tr class="{cls}"><td style="width:42pt"><b>{_esc(no)}</b></td><td class="i">{_esc(label)}</td>'
+                f'<td class="r nw">{val}</td></tr>')
+    return ('<table class="lines tight"><tr><th>Field</th><th>Borang B</th><th class="r">Amount</th></tr>'
             f'{out}</table>')
 
 
@@ -814,27 +640,24 @@ def render_borang_b_pdf(d: dict) -> bytes:
                                  ("Capital allowance to carry forward", biz["ca_cf"])) if v]
     warn = "".join(f"<li>{_esc(w)}</li>" for w in d["warnings"])
     body = (
-        WS_CSS
-        + _header("BORANG B DRAFT", f"Year of Assessment {ya}",
-                  [("Basis period", f"1 Jan – 31 Dec {ya}"), ("Prepared", today)], None)
-        + '<div class="muted"><b>Not the official form and not for submission.</b> LHDN accepts Borang B online only. '
+        _sheet_head("Borang B Draft", f"YA {ya}", [("Basis period", f"1 Jan – 31 Dec {ya}"), ("Prepared", today)])
+        + '<div class="small box"><b>Not the official form and not for submission.</b> LHDN accepts Borang B online only. '
           'Copy each amount into the same field number at mytax.hasil.gov.my. Fields not listed here are nil or not covered.</div>'
-        + (f'<h2 class="sec">CHECK BEFORE FILING</h2><ul style="font-size:8.5pt;">{warn}</ul>' if warn else "")
-        + '<h2 class="sec">HOW B1 IS WORKED OUT</h2>' + _bb_table(work)
-        + '<h2 class="sec">BAHAGIAN BA: CHARGEABLE INCOME</h2>' + _bb_table(income)
-        + '<h2 class="sec">BAHAGIAN H: RELIEFS</h2>' + _bb_table(reliefs)
-        + '<h2 class="sec">BAHAGIAN BB AND BC: TAX</h2>' + _bb_table(taxes)
-        + (f'<h2 class="sec">CARRY FORWARD TO YA {ya + 1}</h2>' + _bb_table([("", t, v, "") for t, v in carry]) if carry else "")
-        + '<h2 class="sec">TYPE STRAIGHT INTO MYTAX</h2><div class="ws-note">Name, IC and tax number (TIN), Bahagian A '
+        + (f'<div class="lbl">CHECK BEFORE FILING</div><ul class="warn small">{warn}</ul>' if warn else "")
+        + '<div class="lbl">HOW B1 IS WORKED OUT</div>' + _bb_table(work)
+        + '<div class="lbl">BAHAGIAN BA: CHARGEABLE INCOME</div>' + _bb_table(income)
+        + '<div class="lbl">BAHAGIAN H: RELIEFS</div>' + _bb_table(reliefs)
+        + '<div class="lbl">BAHAGIAN BB AND BC: TAX</div>' + _bb_table(taxes)
+        + (f'<div class="lbl">CARRY FORWARD TO YA {ya + 1}</div>' + _bb_table([("", t, v, "") for t, v in carry]) if carry else "")
+        + '<div class="lbl">TYPE STRAIGHT INTO MYTAX</div><div class="small" style="margin-top:6pt">Name, IC and tax number (TIN), Bahagian A '
           'details, spouse and children, phone, email and addresses (Bahagian D), bank account for refunds (D10), and '
           'e-commerce (D6). For the business profit and loss and balance sheet, use the Form B Worksheet.</div>'
-        + '<div class="ws-note">Not covered: joint assessment, dividends above RM100,000, foreign income, incentives, '
+        + '<div class="small" style="margin-top:6pt">Not covered: joint assessment, dividends above RM100,000, foreign income, incentives, '
           'section 132/133 relief, child relief split 50/50 between parents, and assets sold during the year. '
           f'Capital allowance assumes it was claimed every year since purchase. Borang B for YA {ya} is due '
           f'30 June {ya + 1}. Keep records for 7 years. Estimate only; confirm with your tax agent.</div>'
-        + _footer(f"BORANG-B-YA{ya}", payment_terms=False, thanks="")
     )
-    return _page(body)
+    return _sheet(f"BORANG-B-YA{ya}", body, thanks=f"BORANG-B-YA{ya} · Not for submission")
 
 
 def render_tutor_statement_pdf(doc_no: str, year: int, tutor: dict, payments: list) -> bytes:
@@ -847,37 +670,24 @@ def render_tutor_statement_pdf(doc_no: str, year: int, tutor: dict, payments: li
     if tutor.get("tax_no"):
         lines.append(f"Income Tax No.: {tutor['tax_no']}")
     lines += (tutor.get("address") or "").splitlines()
-    contact = " • ".join(v for v in (tutor.get("phone"), tutor.get("email")) if v)
+    contact = " · ".join(v for v in (tutor.get("phone"), tutor.get("email")) if v)
     if contact:
         lines.append(contact)
 
-    body, total = "", 0.0
+    rows, total = [], 0.0
     for t in payments:
         amt = float(t["amount"]) * (1 if t["type"] == "out" else -1)
         total += amt
-        shown = _rm(amt) if amt >= 0 else f"({_rm(-amt)})"
-        body += (f'<tr><td>{_fmt_date(t["date"])}</td><td>{_esc(t["description"])}</td>'
-                 f'<td class="r">{shown}</td></tr>')
-    table = f"""
-    <h2 class="sec">FEES PAID IN {year}</h2>
-    <table class="items">
-      <tr><th>Date</th><th>Description</th><th class="r">Amount</th></tr>
-      {body}
-    </table>
-    """
-    totals = (f'<div class="totals"><div class="row due"><span>Total fees paid in {year}:</span>'
-              f'<span>{_rm(total)}</span></div></div>')
-    terms = (
-        f'<div><b>Nature of payment:</b> Fees for teaching services provided as an independent '
-        f'(freelance) tutor, paid per class. This is not employment income; no EPF, SOCSO or PCB was deducted.</div>'
-        f'<div><b>For your tax return:</b> Declare this amount as your own business / other income for '
-        f'YA {year}.</div>'
-    )
-    return _page(
-        _header("PAYMENT STATEMENT", doc_no,
-                [("Period", f"1 Jan – 31 Dec {year}"), ("Issued", _date.today().strftime("%d %B %Y"))], None),
-        _party_block("PAID TO", tutor["name"], lines),
-        table,
-        totals,
-        _footer(doc_no, extra_terms=terms, payment_terms=False, thanks="Thank you for teaching with us!"),
+        rows.append((_fmt_date(t["date"]), t["description"], f"{amt:,.2f}" if amt >= 0 else f"({-amt:,.2f})"))
+    return _sheet(
+        doc_no,
+        _sheet_head("Payment Statement", doc_no, [("Issued", _fmt_date(_date.today().isoformat()))]),
+        _sheet_columns("PAID TO", tutor["name"], lines, "PERIOD",
+                       f'<div class="name">1 Jan – 31 Dec {year}</div><div>{len(rows)} payment{"" if len(rows) == 1 else "s"}</div>'),
+        _sheet_lines([("DATE", False), ("DESCRIPTION", False), ("AMOUNT (RM)", True)], rows),
+        _sheet_amount(f"Total Fees Paid in {year}", total),
+        f"""<div class="small box"><b>Nature of payment:</b> Fees for teaching services provided as an independent
+            (freelance) tutor, paid per class. This is not employment income; no EPF, SOCSO or PCB was deducted.<br>
+            <b>For your tax return:</b> Declare this amount as your own business / other income for YA {year}.</div>""",
+        thanks="Thank you for teaching with us!",
     )

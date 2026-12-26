@@ -49,10 +49,11 @@ def test_paid_uses_total_after_discount_and_tax(boss):
     assert [t["amount"] for t in cash_in_for(inv["number"])] == [900]
 
 
-def test_invoice_totals_show_deposit_and_balance():
+def test_invoice_totals_show_deposit_and_balance(monkeypatch):
     import pdf_generator
-    html = pdf_generator._totals(750, 750, 100, "Balance Due:", 650, paid_label="Less: Deposit Paid:")
-    assert "Less: Deposit Paid:" in html and "650" in html and "750" in html
+    monkeypatch.setattr(pdf_generator, "_render", lambda h: h)
+    html = pdf_generator.render_invoice_pdf("INV-1", "A", "2026-10-01", "2026-10-31", 750, status="Deposit", deposit=100)
+    assert "Deposit paid" in html and "- RM 100.00" in html and "RM 650.00" in html and "RM 750.00" in html
 
 
 def test_oct_2026_correction(boss):
@@ -86,11 +87,11 @@ def test_oct_2026_correction(boss):
     assert [t["amount"] for t in cash_in_for("INV-1133")] == [650]
 
 
-def test_paid_invoice_totals_split_deposit_and_balance():
+def test_paid_invoice_totals_split_deposit_and_balance(monkeypatch):
     import pdf_generator
-    html = pdf_generator._totals(750, 750, 750, "Balance Due:", 0,
-                                 paid_rows=[("Deposit Paid:", 100), ("Balance Paid:", 650)])
-    assert "Deposit Paid:" in html and "Balance Paid:" in html and "Amount Paid" not in html
+    monkeypatch.setattr(pdf_generator, "_render", lambda h: h)
+    html = pdf_generator.render_invoice_pdf("INV-1", "A", "2026-10-01", "2026-10-31", 750, status="Paid", deposit=100)
+    assert "Deposit paid" in html and "Balance paid" in html and "- RM 650.00" in html and "RM 0.00" in html
 
 
 def test_deposit_on_already_paid_invoice_takes_it_off_the_cash_in(boss):
