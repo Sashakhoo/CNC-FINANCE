@@ -24,6 +24,7 @@ backend/
   storage.py              SQLite data layer + auto chart-of-accounts
   seed.py                 one-time historical seed (Apr–Aug 2026)
   gemini_parser.py        Gemini text/photo extraction (bot)
+  receipts.py             Receipt vault: originals kept beside the database (receipt_files/)
   pdf_generator.py        WeasyPrint receipt/voucher/invoice templates
   requirements.txt
   .env.example

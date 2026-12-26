@@ -11,9 +11,10 @@ both surfaces produce byte-identical documents.
 """
 import hmac
 import os
+import tempfile
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 import storage
@@ -25,6 +26,7 @@ import crm
 import lms_invoices
 import lms_quotes
 import tax
+import receipts
 import stamp_store
 import quote_store
 import quote_pdf
@@ -370,6 +372,8 @@ def state(user: dict = Depends(auth.require_finance)):
         "assets": storage.list_assets(),
         "teachers": storage.list_teachers(),
         "category_codes": storage.list_category_codes(),
+        "receipts": receipts.by_transaction(),
+        "no_receipt_needed": sorted(receipts.NO_RECEIPT_NEEDED),
         "notes": storage.get_notes(),
     }
 
@@ -430,6 +434,48 @@ def edit_transaction(tx_id: int, body: TxPatch):
 def remove_transaction(tx_id: int):
     storage.delete_row("transactions", tx_id)
     return {"ok": True}
+
+
+# --- receipt vault (original photos / PDFs) ------------------------------
+
+@router.post("/transactions/{tx_id}/receipts", dependencies=[Depends(auth.require_cap("transactions"))])
+async def upload_receipt(tx_id: int, request: Request):
+    """Body is the raw file."""
+    if not storage.get_transaction(tx_id):
+        raise HTTPException(404, "Transaction not found")
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > receipts.MAX_BYTES:
+            raise HTTPException(413, "That file is over 20 MB.")
+    try:
+        return {"id": receipts.attach(tx_id, bytes(data))}
+    except receipts.ReceiptError as e:
+        raise HTTPException(422, str(e))
+
+
+@router.get("/receipts/export", dependencies=[Depends(auth.require_cap("transactions"))])
+def export_receipts(year: int):
+    f = tempfile.TemporaryFile()  # on disk: a year of photos may not fit in memory
+    receipts.write_zip(year, f)
+    f.seek(0)
+    return StreamingResponse(iter(lambda: f.read(1 << 20), b""), media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="receipts-{year}.zip"'})
+
+
+@router.get("/receipts/{rid}", dependencies=[Depends(auth.require_cap("ledger"))])
+def view_receipt(rid: int):
+    rec = receipts.get(rid)
+    if not rec or not rec["tx_id"]:
+        raise HTTPException(404, "Receipt not found")
+    try:
+        data, mime = receipts.read(rec)
+    except receipts.ReceiptError as e:
+        raise HTTPException(404, str(e))
+    ext = rec["file_key"].rsplit(".", 1)[1]
+    return Response(data, media_type=mime, headers={
+        "Content-Disposition": f'inline; filename="receipt-{rec["tx_id"]}-{rid}.{ext}"',
+        "Cache-Control": "private, no-store"})
 
 
 # --- contacts --------------------------------------------------------

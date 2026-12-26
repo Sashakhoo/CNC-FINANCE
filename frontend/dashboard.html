@@ -67,6 +67,10 @@
     .print-all-fin .subview{display:block !important; margin-bottom:26px; break-inside:avoid;}
     .card{box-shadow:none;}
   }
+  /* Receipt links under a ledger entry */
+  .rcpt{display:flex; gap:12px; margin-top:4px; white-space:nowrap;}
+  .rcpt a, .rcpt button{background:none; border:0; padding:0; font:inherit; font-size:11.5px; color:var(--dim); text-decoration:underline; text-underline-offset:2px; cursor:pointer;}
+  .rcpt a{color:var(--gold-text); font-weight:600;}
 </style>
 <link rel="stylesheet" href="/assets/theme.css">
 </head>
@@ -236,7 +240,14 @@
             <div class="field"><label>Amount (RM)</label><input type="number" id="tx-amount" step="0.01" min="0" required></div>
             <button class="pill-btn dark" type="submit">＋ Add Entry</button>
           </form>
-          <div class="panel-head"><span class="panel-title">All Transactions</span><span class="top-note" id="tx-count"></span></div>
+          <div class="panel-head"><span class="panel-title">All Transactions</span>
+            <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span class="top-note" id="tx-count"></span>
+              <button class="pill-btn small" id="tx-missing-btn" onclick="toggleMissingReceipts()"></button>
+              <select id="receipt-year" class="pill-btn small" aria-label="Receipt year" onchange="render()"></select>
+              <button class="pill-btn dark small" data-cap="transactions" onclick="exportReceipts()">Receipts ZIP</button>
+            </span></div>
+          <input type="file" id="receipt-file" accept="application/pdf,image/*" style="display:none;" onchange="uploadReceipt(this)">
           <table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th style="text-align:right;">Amount</th><th></th></tr></thead><tbody id="tx-body"></tbody></table>
         </div>
       </div>
@@ -689,6 +700,8 @@ let quotations = [];
 let assets = [];
 let teachers = [];
 let notesText = '';
+let receiptMap = {};          // transaction id -> [receipt id, ...]
+let noReceiptNeeded = [];    // cash-out categories with nothing to collect
 // Payroll runs are loaded on demand (when the Payroll nav is opened), not
 // as part of loadState(), same pattern as loadUsers() for Team — see
 // loadPayrollRuns() below.
@@ -708,6 +721,8 @@ async function loadState(){
   quotations = s.quotations || [];
   assets = s.assets;
   teachers = s.teachers || [];
+  receiptMap = s.receipts || {};
+  noReceiptNeeded = s.no_receipt_needed || [];
   notesText = (s.notes && s.notes.text) || '';
   Object.assign(categoryCodeMap, s.category_codes || {});
   const ta = document.getElementById('notes-textarea');
@@ -923,7 +938,7 @@ function switchFinTab(name){
 function showLogin(){
   // Wipe the in-memory cache and re-render so there is genuinely no data in
   // the DOM behind the (blurred) login card, not just a visual cover.
-  transactions = []; contacts = []; invoices = []; quotations = []; assets = []; notesText = '';
+  transactions = []; contacts = []; invoices = []; quotations = []; assets = []; notesText = ''; receiptMap = {};
   currentUser = null;
   tutors = []; tutorsKey = ''; closeTutorForm();
   document.getElementById('tutor-rows').innerHTML = '';
@@ -1264,6 +1279,37 @@ async function addTransaction(e){
   e.target.reset();
   await loadState();
   return false;
+}
+/* Receipt vault: originals sent to the Telegram bot, or attached here. */
+let missingReceiptsOnly = false;
+let receiptTarget = null;
+function needsReceipt(tx){
+  return tx.type === 'out' && !noReceiptNeeded.includes(tx.category) && !(receiptMap[tx.id] || []).length;
+}
+function toggleMissingReceipts(){ missingReceiptsOnly = !missingReceiptsOnly; render(); }
+function exportReceipts(){ window.open('/api/receipts/export?year=' + document.getElementById('receipt-year').value, '_blank'); }
+function pickReceipt(txId){ receiptTarget = txId; document.getElementById('receipt-file').click(); }
+async function uploadReceipt(input){
+  const file = input.files[0];
+  input.value = '';
+  if(!file || !receiptTarget) return;
+  await api('/transactions/' + receiptTarget + '/receipts', { method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:file });
+  await loadState();
+}
+function receiptLinks(tx){
+  const ids = receiptMap[tx.id] || [];
+  return ids.map((rid, n) => `<a href="/api/receipts/${rid}" target="_blank" rel="noopener">View receipt${ids.length > 1 ? ' ' + (n + 1) : ''}</a>`).join('')
+    + `<button type="button" data-cap="transactions" onclick="pickReceipt(${tx.id})">${ids.length ? 'Add another' : 'Attach receipt'}</button>`;
+}
+function renderReceiptControls(){
+  const sel = document.getElementById('receipt-year');
+  const now = String(new Date().getFullYear());
+  const years = [...new Set(transactions.map(t => String(t.date).slice(0,4)).concat(now))].sort().reverse();
+  const chosen = years.includes(sel.value) ? sel.value : now;
+  sel.innerHTML = years.map(y => `<option${y === chosen ? ' selected' : ''}>${y}</option>`).join('');
+  const missing = transactions.filter(t => String(t.date).startsWith(chosen) && needsReceipt(t));
+  document.getElementById('tx-missing-btn').textContent = missingReceiptsOnly ? 'Show all entries' : `Missing receipts: ${missing.length}`;
+  return missingReceiptsOnly ? missing : transactions;
 }
 async function deleteTransaction(id){
   if(!await confirmDialog('Delete this transaction?')) return;
@@ -1928,9 +1974,10 @@ function render(){
     <td><span class="tag ${tx.type}">${tx.type==='in'?'CASH IN':'CASH OUT'}</span></td>
     <td style="text-align:right;" class="amt-${tx.type}">${tx.type==='in'?'+':'−'} ${fmt(tx.amount)}</td></tr>`).join('');
 
-  document.getElementById('tx-count').textContent = transactions.length + ' entries';
-  document.getElementById('tx-body').innerHTML = transactions.map(tx=>`
-    <tr><td class="mono" style="color:var(--dim);">${tx.date}</td><td>${tx.desc}</td>
+  const ledgerRows = renderReceiptControls();
+  document.getElementById('tx-count').textContent = ledgerRows.length + ' entries';
+  document.getElementById('tx-body').innerHTML = ledgerRows.map(tx=>`
+    <tr><td class="mono" style="color:var(--dim);">${tx.date}<br>#${tx.id}</td><td>${tx.desc}<div class="rcpt">${receiptLinks(tx)}</div></td>
     <td>${categorySelect(tx)}</td>
     <td><span class="tag ${tx.type}">${tx.type==='in'?'CASH IN':'CASH OUT'}</span></td>
     <td style="text-align:right;" class="amt-${tx.type}">${tx.type==='in'?'+':'−'} ${fmt(tx.amount)}</td>

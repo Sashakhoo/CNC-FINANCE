@@ -10,6 +10,7 @@ step described in README.md once after deploying.
 """
 import os
 import re
+from html import escape
 from datetime import date as _date
 
 import pathlib
@@ -27,6 +28,7 @@ import companies
 import gemini_parser
 import pdf_generator
 import lms_sync
+import receipts
 import stamp_store
 import stamp_api
 import quote_store
@@ -109,6 +111,7 @@ def on_startup():
     storage.init_db()
     companies.init_db()
     quote_store.init_db()
+    receipts.init_db()
     auth.seed_users()
     if seed.seed_if_empty():
         print("Seeded historical ledger (Apr-Aug 2026) into an empty database.")
@@ -122,6 +125,7 @@ def on_startup():
             with storage.use_company(key):
                 storage.init_db()
                 quote_store.init_db()
+                receipts.init_db()
                 stamp_store.init_db()
                 stamp_api.seed_defaults()
 
@@ -244,6 +248,30 @@ def format_pending_summary(parsed):
         f"👤 {parsed.get('payer_or_payee') or '—'}\n"
         f"📝 {parsed['description']}\n\n"
         f"Log this?"
+    )
+
+
+def format_missing_receipts(year: int) -> str:
+    rows = receipts.missing(year)
+    if not rows:
+        return f"✅ Every {year} expense that needs a receipt has one."
+    lines = [f"<b>#{t['id']}</b> {t['date']} · RM {t['amount']:,.2f} · {escape(t['description'][:60])}" for t in rows[:15]]
+    more = f"\n…and {len(rows) - 15} more (see the dashboard)" if len(rows) > 15 else ""
+    return (f"📎 <b>{len(rows)} expense(s) in {year} have no receipt</b> "
+            f"(RM {sum(t['amount'] for t in rows):,.2f})\n\n" + "\n".join(lines) + more +
+            f"\n\nSend the photo or PDF with the number as the caption, e.g. <code>#{rows[0]['id']}</code>")
+
+
+async def attach_to_existing(chat_id, tx_id: int, data: bytes):
+    tx = storage.get_transaction(tx_id)
+    if not tx:
+        await tg_send_message(chat_id, f"There's no entry #{tx_id}, so I didn't save that. Send /receipts to see the numbers.")
+        return
+    rid = receipts.attach(tx_id, data)
+    await tg_send_message(
+        chat_id,
+        f"📎 Receipt saved to <b>#{tx_id}</b>\n{tx['date']} · RM {tx['amount']:,.2f}\n{escape(tx['description'])}",
+        reply_markup={"inline_keyboard": [[{"text": "↩️ Wrong entry, remove", "callback_data": f"runlink:{rid}"}]]},
     )
 
 
@@ -439,8 +467,11 @@ async def telegram_webhook(request: Request):
         await tg_send_message(
             chat_id,
             "👋 Send me a transaction as text (e.g. \"received RM800 from Ali for vibe coding class\") "
-            "or forward/upload a photo of a receipt, and I'll parse it, log it, and generate the "
-            "matching PDF (Receipt / Cash Voucher / Payment Voucher).\n\n"
+            "or send a photo or PDF of a receipt, and I'll parse it, log it, keep the original, and "
+            "generate the matching PDF (Receipt / Cash Voucher / Payment Voucher).\n\n"
+            "<b>Receipts still missing</b>: <code>/receipts</code> (or <code>/receipts 2026</code>)\n"
+            "To add a receipt to an entry that's already logged, send the file with its number "
+            "as the caption, e.g. <code>#57</code>\n\n"
             "<b>Quick invoice</b> (one line item):\n"
             "<code>/invoice ContactName Amount YYYY-MM-DD</code>\n"
             "e.g. <code>/invoice Sinar Retail 4200 2026-09-24</code>\n"
@@ -468,6 +499,11 @@ async def telegram_webhook(request: Request):
             "<code>/payroll\nPeriod: September 2026\nTeacher: Tan Rou Ka\n"
             "Item: Vibe Coding session, 1, 240</code>"
         )
+        return {"ok": True}
+
+    if "text" in msg and msg["text"].startswith("/receipts"):
+        arg = msg["text"][len("/receipts"):].strip()
+        await tg_send_message(chat_id, format_missing_receipts(int(arg) if re.fullmatch(r"\d{4}", arg) else _date.today().year))
         return {"ok": True}
 
     if "text" in msg and msg["text"].startswith("/student"):
@@ -721,17 +757,34 @@ async def telegram_webhook(request: Request):
         await tg_send_message(chat_id, f"🔗 LMS: {note}")
         return {"ok": True}
 
+    file_bytes = None
+    if "photo" in msg or "document" in msg:
+        # photo[-1] is the largest size; "document" is a PDF or uncompressed image
+        tg_file = msg["photo"][-1] if "photo" in msg else msg["document"]
+        try:
+            if (tg_file.get("file_size") or 0) > receipts.MAX_BYTES:
+                raise receipts.ReceiptError("That file is over 20 MB.")
+            file_bytes, _ = await tg_get_file_bytes(tg_file["file_id"])
+            mime = receipts.MIME[receipts.check(file_bytes)]
+        except receipts.ReceiptError as e:
+            await tg_send_message(chat_id, f"⚠️ {e} Nothing was saved.")
+            return {"ok": True}
+        except Exception as e:
+            print(f"telegram file download failed: {type(e).__name__}")  # the URL in str(e) holds the bot token
+            await tg_send_message(chat_id, "⚠️ I couldn't download that file from Telegram. Nothing was saved, please send it again.")
+            return {"ok": True}
+        ref = re.fullmatch(r"#(\d{1,9})", msg.get("caption", "").strip())
+        if ref:
+            await attach_to_existing(chat_id, int(ref.group(1)), file_bytes)
+            return {"ok": True}
+
     try:
-        if "photo" in msg:
-            file_id = msg["photo"][-1]["file_id"]  # largest size
-            img_bytes, file_path = await tg_get_file_bytes(file_id)
-            mime = "image/png" if file_path.endswith(".png") else "image/jpeg"
-            caption = msg.get("caption", "")
-            parsed = await gemini_parser.parse_image(img_bytes, mime, caption, today)
+        if file_bytes is not None:
+            parsed = await gemini_parser.parse_image(file_bytes, mime, msg.get("caption", ""), today)
         elif "text" in msg:
             parsed = await gemini_parser.parse_text(msg["text"], today)
         else:
-            await tg_send_message(chat_id, "I can only read text messages or photos right now.")
+            await tg_send_message(chat_id, "I can only read text messages, photos and PDFs right now.")
             return {"ok": True}
     except Exception as e:
         await tg_send_message(chat_id, f"⚠️ Couldn't reach Gemini: {e}")
@@ -743,7 +796,14 @@ async def telegram_webhook(request: Request):
 
     key = f"{chat_id}:{msg['message_id']}"
     PENDING[key] = {**parsed, "chat_id": chat_id}
-    await tg_send_message(chat_id, format_pending_summary(parsed), reply_markup=confirm_keyboard(key))
+    summary = format_pending_summary(parsed)
+    if file_bytes is not None:
+        dup = receipts.find_duplicate(file_bytes)
+        receipts.save_pending(key, file_bytes, parsed)
+        if dup:
+            summary = (f"⚠️ <b>You already sent this file</b> for #{dup['id']} "
+                       f"({dup['date']}, RM {dup['amount']:,.2f}).\n\n") + summary
+    await tg_send_message(chat_id, summary, reply_markup=confirm_keyboard(key))
     return {"ok": True}
 
 
@@ -755,6 +815,9 @@ async def handle_callback(cb):
     if data.startswith("confirm:"):
         key = data.split(":", 1)[1]
         parsed = PENDING.pop(key, None)
+        receipt = receipts.claim_pending(key)
+        if not parsed and receipt:
+            parsed = receipt["parsed"]  # the bot restarted since the receipt was sent
         if not parsed:
             await tg_answer_callback(callback_id, "This entry already expired.")
             return
@@ -763,16 +826,26 @@ async def handle_callback(cb):
             category=parsed["category"], amount=parsed["amount"],
             payer_payee=parsed.get("payer_or_payee"), chat_id=chat_id,
         )
+        if receipt:
+            receipts.link(receipt["id"], tx_id)
         await tg_answer_callback(callback_id, "Logged ✅")
-        await tg_send_message(chat_id, "Logged to the ledger. Generate a document for it?",
+        saved = f"Logged to the ledger as #{tx_id}" + (", receipt saved 📎." if receipt else ".")
+        await tg_send_message(chat_id, f"{saved} Generate a document for it?",
                                reply_markup=document_keyboard(tx_id, parsed["type"]))
         return
 
     if data.startswith("cancel:"):
         key = data.split(":", 1)[1]
         PENDING.pop(key, None)
+        receipts.discard_pending(key)
         await tg_answer_callback(callback_id, "Cancelled")
         await tg_send_message(chat_id, "Discarded — nothing was logged.")
+        return
+
+    if data.startswith("runlink:"):
+        receipts.delete(int(data.split(":", 1)[1]))
+        await tg_answer_callback(callback_id, "Removed")
+        await tg_send_message(chat_id, "Receipt removed. Send it again with the right number as the caption.")
         return
 
     if data.startswith("sconfirm:"):
