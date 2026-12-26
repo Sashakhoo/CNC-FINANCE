@@ -312,14 +312,17 @@ def reminder_command(text: str) -> str:
         reminders.set_renewal(name, expires)
         return f"✅ I'll remind you before {escape(name)} expires on {expires.day} {expires:%B %Y}."
     if command == "/filed":
+        form, args = ("P", args[1:]) if arg == "p" else ("B", args)
+        arg = args[0].lower() if args else ""
         if not re.fullmatch(r"20\d\d", arg) or int(arg) > today.year:
             return f"Send the year you filed for, e.g. <code>/filed {today.year - 1}</code>."
         undo = len(args) > 1 and args[1].lower() == "undo"
-        reminders.set_filed(int(arg), not undo)
-        return (f"Borang B reminders for {arg} are back on." if undo else
-                f"✅ Borang B for {arg} marked as filed. No more reminders for it.\n"
+        reminders.set_filed(int(arg), not undo, form)
+        typed = f"p {arg}" if form == "P" else arg
+        return (f"Borang {form} reminders for {arg} are back on." if undo else
+                f"✅ Borang {form} for {arg} marked as filed. No more reminders for it.\n"
                 f"Keep the acknowledgement and all receipts for 7 years.\n"
-                f"Sent by mistake? <code>/filed {arg} undo</code>")
+                f"Sent by mistake? <code>/filed {typed} undo</code>")
     return reminders.overview(today)
 
 

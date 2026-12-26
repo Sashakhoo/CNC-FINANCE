@@ -26,6 +26,7 @@ backend/
   gemini_parser.py        Gemini text/photo extraction (bot)
   receipts.py             Receipt vault: originals kept beside the database (receipt_files/)
   borang_b.py             Borang B draft: capital allowance, reliefs, tax by LHDN field number
+  borang_p.py             Borang P draft and CP30s, for the partnership only
   reminders.py            Telegram tax, SSM and domain renewal reminders (needs ALLOWED_USER_IDS)
   pdf_generator.py        WeasyPrint receipt/voucher/invoice templates
   requirements.txt

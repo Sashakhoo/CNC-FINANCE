@@ -69,8 +69,8 @@
   }
   /* Borang B draft */
   .bb-warn{margin:12px 0; padding-left:18px; font-size:12.5px; color:var(--gold-text);} .bb-warn:empty{display:none;}
-  #bb-inputs details{border-top:1px solid var(--line); padding:10px 0;}
-  #bb-inputs summary{cursor:pointer; font-weight:600; font-size:13.5px;}
+  .bb-inputs details{border-top:1px solid var(--line); padding:10px 0;}
+  .bb-inputs summary{cursor:pointer; font-weight:600; font-size:13.5px;}
   .bb-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px 16px; margin-top:12px; align-items:end;}
   .bb-grid .field input{width:100%;}
   .bb-list{max-height:260px; overflow:auto; margin-top:8px;}
@@ -552,6 +552,22 @@
         </table></div>
         <div class="empty-note" style="margin-top:10px;">A partnership doesn't pay income tax itself: it files Form P, and each partner reports their share on their own Form B. Withdrawals aren't a business expense. Change the shares on the Company page. Estimate only; confirm with your accountant.</div>
       </div>
+      <div class="card" style="margin-top:14px;" id="bp-card" data-cap="transactions" hidden>
+        <div class="panel-head"><span class="panel-title">Borang P draft</span><span class="top-note" id="bp-note"></span></div>
+        <div class="empty-note" style="margin-bottom:10px;">The partnership files Borang P but pays no tax itself. Each partner gets a CP30 and enters their share in B2 of their own Borang B. These are drafts to copy into MyTax.</div>
+        <div class="stat-mini" id="bp-stats"></div>
+        <ul id="bp-warnings" class="bb-warn"></ul>
+        <div class="table-wrap"><table style="min-width:0;">
+          <thead><tr><th>Partner</th><th style="text-align:right;">Share</th><th style="text-align:right;">For B2 of their Borang B</th><th></th></tr></thead>
+          <tbody id="bp-partners"></tbody></table></div>
+        <form id="bp-form" onsubmit="saveBorangP(); return false;" oninput="bpDirty = true">
+          <div id="bp-inputs" class="bb-inputs"></div>
+          <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
+            <button class="pill-btn dark" type="submit">Save and recalculate</button>
+            <button class="pill-btn" type="button" onclick="openBorangP('/api/tax/borang-p/pdf')">Open Borang P draft</button>
+          </div>
+        </form>
+      </div>
       <div id="tax-sole">
       <div class="card">
         <div class="panel-head"><span class="panel-title">Quick estimate: Income Tax &amp; Zakat</span><button class="pill-btn dark small" data-cap="transactions" onclick="openFormBWorksheet()">Form B Worksheet</button></div>
@@ -577,7 +593,7 @@
         <div class="stat-mini" id="bb-stats"></div>
         <ul id="bb-warnings" class="bb-warn"></ul>
         <form id="bb-form" onsubmit="saveBorangB(); return false;" oninput="bbDirty = true">
-          <div id="bb-inputs"></div>
+          <div id="bb-inputs" class="bb-inputs"></div>
           <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
             <button class="pill-btn dark" type="submit">Save and recalculate</button>
             <button class="pill-btn" type="button" onclick="openBorangB()">Open draft PDF</button>
@@ -966,7 +982,7 @@ function showLogin(){
   // the DOM behind the (blurred) login card, not just a visual cover.
   transactions = []; contacts = []; invoices = []; quotations = []; assets = []; notesText = ''; receiptMap = {};
   currentUser = null;
-  tutors = []; tutorsKey = ''; closeTutorForm(); clearBorangB();
+  tutors = []; tutorsKey = ''; closeTutorForm(); clearBorangB(); clearBorangP();
   document.getElementById('tutor-rows').innerHTML = '';
   try { render(); } catch(_){}
   const ta = document.getElementById('notes-textarea'); if(ta) ta.value = '';
@@ -1857,6 +1873,7 @@ function renderPartnership(){
     left -= cut;
     return `<tr><td>${esc(p.name)}</td><td class="amt" style="text-align:right;">${p.share}%</td><td class="amt" style="text-align:right;">${money(cut / 100)}</td></tr>`;
   }).join('') || '<tr><td colspan="3" class="empty-note">Add the partners and their shares on the Company page.</td></tr>';
+  maybeLoadBorangP(chosen);
   maybeLoadTutors(chosen);
 }
 
@@ -1864,6 +1881,7 @@ function renderTax(){
   const partnership = !!COMPANY && COMPANY.is_partnership;
   document.getElementById('tax-partnership').hidden = !partnership;
   document.getElementById('tax-sole').hidden = partnership;
+  document.getElementById('bp-card').hidden = !partnership;
   if(partnership) return renderPartnership();
   restoreTaxInputs();
   const sel = document.getElementById('tax-year');
@@ -1942,6 +1960,63 @@ const TUTOR_FIELDS = ['ic','tax_no','phone','email','address'];
 
 function escHtml(v){
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* Borang P draft and CP30s, partnership only. Every figure comes from backend/borang_p.py. */
+let bp = null, bpKey = '', bpDirty = false;
+function clearBorangP(){
+  bp = null; bpKey = ''; bpDirty = false;
+  ['bp-stats','bp-warnings','bp-inputs','bp-note','bp-partners'].forEach(id => { document.getElementById(id).textContent = ''; });
+}
+async function maybeLoadBorangP(year){
+  const caps = (currentUser && currentUser.caps) || [];
+  const key = year + '|' + stateGen;
+  if(!caps.includes('transactions') || key === bpKey) return;
+  if(bpDirty && bp && String(bp.year) === year) return;      // don't wipe what is being typed
+  bpKey = key;
+  try { const d = await api('/tax/borang-p?year=' + encodeURIComponent(year)); if(bpKey === key) renderBorangP(d); }
+  catch(e){ if(bpKey === key) bpKey = ''; }
+}
+function renderBorangP(d){
+  const open = new Set([...document.querySelectorAll('#bp-inputs details[open]')].map(x => x.dataset.k));
+  bp = d; bpDirty = false;
+  const f = d.fields, rm = n => (n < 0 ? '−' : '') + 'RM ' + Math.abs(Number(n)).toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
+  document.getElementById('bp-note').textContent = 'YA ' + d.year + ' · due 30 June ' + (d.year + 1);
+  document.getElementById('bp-stats').innerHTML = [[f.A2 < 0 ? 'A2 Loss to divide' : 'A2 Income to divide', f.A2], ['A3 Partner benefits', f.A3], ['A5 Capital allowance', f.A5]]
+    .map(([l, v]) => `<div class="m-card"><div class="m-label">${l}</div><div class="m-val">${rm(v)}</div></div>`).join('');
+  document.getElementById('bp-warnings').innerHTML = d.warnings.map(w => `<li>${escHtml(w)}</li>`).join('');
+  document.getElementById('bp-partners').innerHTML = d.cp30.map(c => `<tr><td>${escHtml(c.name)}</td><td class="amt" style="text-align:right;">${c.share}%</td>
+    <td class="amt" style="text-align:right;">${c.loss ? 'Loss ' + rm(c.loss) + ' (B15)' : rm(c.statutory)}</td>
+    <td class="acts"><button type="button" class="pill-btn small" onclick="openBorangP('/api/tax/cp30/${c.n}')">CP30</button></td></tr>`).join('')
+    || '<tr><td colspan="4" class="empty-note">Add the partners and their shares on the Company page.</td></tr>';
+  const input = (attrs, id, label, v) => `<div class="field"><label for="${id}">${escHtml(label)}</label>
+    <input type="number" id="${id}" ${attrs} min="0" step="0.01" value="${v ?? ''}" placeholder="0"></div>`;
+  const box = (k, title, html) => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${escHtml(title)}</summary>${html}</details>`;
+  const ticked = d.inputs.disallowed.length;
+  document.getElementById('bp-inputs').innerHTML =
+    d.cp30.map(c => box('p' + c.n, 'Benefits paid to ' + c.name, `<div class="empty-note" style="margin-top:8px;">Salary, allowances and private costs the business paid for this partner. They count as this partner's income.</div>
+      <div class="bb-grid">${d.form.partner.map(([k, l]) => input(`data-bp-partner="${c.n - 1}" data-key="${k}"`, `bp-${c.n}-${k}`, (k === 'ca_bf' ? '' : k.toUpperCase() + ' ') + l, (d.inputs.partners[c.name] || {})[k])).join('')}</div>`)).join('') +
+    box('other', 'Other income, donations and withdrawals', `<div class="bb-grid">${d.form.inputs.map(([k, no, l]) => input(`data-bp="${k}"`, 'bp-' + k, no + ' ' + l, d.inputs.amounts[k])).join('')}</div>`) +
+    box('no', 'Expenses LHDN doesn\'t allow' + (ticked ? ` (${ticked} ticked)` : ''), '<div class="empty-note" style="margin-top:8px;">Tick costs that can\'t be deducted, such as fines. Put a partner\'s private costs under that partner\'s benefits instead.</div>' +
+      (d.can_disallow.length ? '<div class="bb-list">' + d.can_disallow.map(t => `<label><input type="checkbox" data-bp-no value="${t.id}" ${d.inputs.disallowed.includes(t.id) ? 'checked' : ''}>
+        <span>${escHtml(t.date)} · ${escHtml(t.description)}</span><span class="amt">${rm(t.amount)}</span></label>`).join('') + '</div>' : '<div class="empty-note">No expenses this year.</div>'));
+}
+async function saveBorangP(){
+  if(!bp) return;
+  const amounts = {}, partners = {};
+  document.querySelectorAll('[data-bp]').forEach(x => { if(Number(x.value)) amounts[x.dataset.bp] = Number(x.value); });
+  document.querySelectorAll('[data-bp-partner]').forEach(x => {
+    if(Number(x.value)) (partners[bp.cp30[x.dataset.bpPartner].name] ??= {})[x.dataset.key] = Number(x.value);
+  });
+  const disallowed = [...document.querySelectorAll('[data-bp-no]:checked')].map(x => Number(x.value));
+  renderBorangP(await api('/tax/borang-p?year=' + bp.year, {method:'PUT', body: JSON.stringify({amounts, partners, disallowed})}));
+}
+async function openBorangP(path){
+  if(!bp) return;
+  const tab = window.open('', '_blank');                    // opened now, or the browser blocks it after the save
+  try { if(bpDirty) await saveBorangP(); }
+  catch(e){ if(tab) tab.close(); return; }
+  if(tab) tab.location = path + '?year=' + bp.year + '&co=' + Company.key; else window.open(path + '?year=' + bp.year, '_blank');
 }
 
 /* Borang B draft. Every figure comes from backend/borang_b.py. */

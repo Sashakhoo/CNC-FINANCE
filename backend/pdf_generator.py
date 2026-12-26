@@ -585,14 +585,14 @@ def render_form_b_worksheet_pdf(ws: dict) -> bytes:
     return _sheet(doc_no, body, thanks=f"{doc_no} · Not for submission")
 
 
-def _bb_table(rows: list) -> str:
+def _bb_table(rows: list, form: str = "Borang B") -> str:
     """rows: (field number, label, amount, css class). None = a sub-heading."""
     out = ""
     for no, label, amt, cls in rows:
         val = "" if amt is None else f"({_rm(-amt)})" if amt < 0 else _rm(amt)
         out += (f'<tr class="{cls}"><td style="width:42pt"><b>{_esc(no)}</b></td><td class="i">{_esc(label)}</td>'
                 f'<td class="r nw">{val}</td></tr>')
-    return ('<table class="lines tight"><tr><th>Field</th><th>Borang B</th><th class="r">Amount</th></tr>'
+    return (f'<table class="lines tight"><tr><th>Field</th><th>{_esc(form)}</th><th class="r">Amount</th></tr>'
             f'{out}</table>')
 
 
@@ -658,6 +658,110 @@ def render_borang_b_pdf(d: dict) -> bytes:
           f'30 June {ya + 1}. Keep records for 7 years. Estimate only; confirm with your tax agent.</div>'
     )
     return _sheet(f"BORANG-B-YA{ya}", body, thanks=f"BORANG-B-YA{ya} · Not for submission")
+
+
+def _sec(title: str) -> str:
+    return f'<div class="lbl">{_esc(title)}</div>'
+
+
+def _draft_note(form: str, extra: str = "") -> str:
+    return (f'<div class="small box"><b>Not the official form and not for submission.</b> {extra}Copy each amount into '
+            f'the same field number of {_esc(form)}. Fields not listed here are nil or not covered.</div>')
+
+
+def _period(d: dict) -> str:
+    return f"{_fmt_date(d['period'][0])} – {_fmt_date(d['period'][1])}"
+
+
+def render_borang_p_pdf(d: dict) -> bytes:
+    """`d` comes from borang_p.draft()."""
+    ya, f, w, h = d["year"], d["fields"], d["work"], d["h"]
+    no = f"BORANG-P-YA{ya}"
+    work = [("", "Net profit in the ledger" if w["profit"] >= 0 else "Net loss in the ledger", w["profit"], "")]
+    work += [("", label, amt, "") for label, amt in (
+        ("Less interest and rent received (B1, B2)", -w["not_business"]),
+        ("Add expenses LHDN doesn't allow", w["disallowed"]), ("Add donations (claimed in C3)", w["donations"]),
+        ("Add equipment logged as an expense (claimed as capital allowance)", w["assets_added_back"]),
+        ("Less partner benefits logged as withdrawals", -w["drawn"])) if amt]
+    work.append(("A2", "Divisible income" if f["A2"] >= 0 else "Divisible loss (tick X)", f["A2"], "key"))
+    income = [("A2", "Divisible income / loss", f["A2"], ""), ("A3", "Partners' benefits", f["A3"], ""),
+              ("A4", "Balancing charge", f["A4"], ""), ("A5", "Balancing allowance and capital allowance", f["A5"], "")]
+    income += [("", f"{r['name']}: bought {r['purchased']}, RM {r['base']:,.2f} at {r['rate']}", r["claim"], "sub")
+               for r in d["ca"]["rows"]]
+    income += [("B1", "Interest and discounts", f["B1"], ""), ("B2", "Rent, royalties and premiums", f["B2"], ""),
+               ("C3", "Donations to approved institutions", f["C3"], "")]
+    partners = [(f"G{c['n']}", f"{c['name']}, {c['share']:g}%: " +
+                 ("adjusted loss (f ii)" if c["loss"] else "statutory income (f i)"), -c["loss"] if c["loss"] else c["statutory"], "")
+                for c in d["cp30"]]
+    labels = {"H2": "Sales or turnover", "H6": "Cost of sales", "H7": "Gross profit", "H10": "Interest and discounts",
+              "H11": "Rent, royalties and premiums", "H12": "Other income", "H13": "Total other income",
+              "H14": "Loan interest", "H15": "Salaries and wages", "H16": "Rental / lease", "H18": "Commissions",
+              "H22": "Promotion and advertising", "H23": "Other expenses", "H24": "Total expenses",
+              "H25": "Net profit / loss", "H26": "Non-allowable expenses", "H28": "Plant and machinery", "H29": "Vehicles",
+              "H31": "Total non-current assets", "H34": "Trade debtors", "H37": "Cash at bank", "H39": "Total current assets",
+              "H40": "Total assets", "H41": "Loans and overdraft", "H42": "Trade creditors", "H44": "Total liabilities",
+              "H45": "Capital account", "H46": "Current account brought forward (balancing figure)",
+              "H47": "Profit / loss for the year", "H48": "Drawings", "H49": "Current account carried forward"}
+    totals = {"H7", "H13", "H24", "H31", "H39", "H40", "H44"}
+    rows = [(k, v, h[k], "key" if k in ("H25", "H49") else "total" if k in totals else "") for k, v in labels.items()]
+    split = next(i for i, r in enumerate(rows) if r[0] == "H28")
+    warn = "".join(f"<li>{_esc(x)}</li>" for x in d["warnings"])
+    form = "Borang P"
+    return _sheet(
+        no,
+        _sheet_head("Borang P Draft", f"YA {ya}", [("Period", _period(d)), ("Prepared", _fmt_date(_date.today().isoformat()))]),
+        _draft_note("Borang P in MyTax", "The partnership itself pays no income tax. "),
+        (_sec("CHECK BEFORE FILING") + f'<ul class="warn small">{warn}</ul>') if warn else "",
+        _sec("HOW A2 IS WORKED OUT"), _bb_table(work, form),
+        _sec("BAHAGIAN A, B AND C: INCOME TO DIVIDE"), _bb_table(income, form),
+        _sec("BAHAGIAN G: PARTNERS"), _bb_table(partners, form),
+        '<div class="small" style="margin-top:6pt">G1 is the precedent partner (pekongsi utama), who files this form and '
+        'gives every partner a CP30. The order comes from the Company page.</div>',
+        _sec("BAHAGIAN H: PROFIT AND LOSS"), _bb_table(rows[:split], form),
+        _sec("BAHAGIAN H: BALANCE SHEET"), _bb_table(rows[split:], form),
+        f"""<div class="small box"><b>Type straight into MyTax:</b> the partnership's tax number (TIN), business code, partners'
+            IC and tax numbers, addresses (F1 to F4), and the CP30 issue date (L1).<br>
+            <b>Not covered:</b> pioneer status, foreign income, incentives, withholding tax, other partnerships, and assets
+            sold during the year. Debtors, creditors and assets are the values recorded now.<br>
+            <b>Due 30 June {ya + 1}.</b> Keep the CP30s and records for 7 years. Estimate only; confirm with your tax agent.</div>""",
+        thanks=f"{no} · Not for submission",
+    )
+
+
+def render_cp30_pdf(d: dict, c: dict) -> bytes:
+    """One partner's CP30 draft. It shows nothing about the other partners."""
+    ya, f = d["year"], c["fields"]
+    no = f"CP30-YA{ya}-{c['n']}"
+    names = {"A2": "Interest", "A3": "Allowance, salary, bonus, EPF", "A4": "Stock taken", "A5": "Cash taken",
+             "A6": "Travel / accommodation", "A7": "Vehicle benefit", "A8": "Telephone", "A9": "Fees", "A10": "Medical",
+             "A11": "General expenses"}
+    rows = [("A1", f"Divisible income / loss ({c['share']:g}% share)", f["A1"], "")]
+    rows += [(k, v, f[k], "") for k, v in names.items() if f[k]]
+    rows += [("A12", "Total benefits", f["A12"], "total"), ("A13", "Adjusted income / loss", f["A13"], "total"),
+             ("A15", "Capital allowance", f["A15"], "")]
+    rows += [(k, v, f[k], "") for k, v in (("B1", "Interest and discounts"), ("B2", "Rent, royalties and premiums"),
+                                           ("C3", "Donations to approved institutions")) if f[k]]
+    own = [("B2", "Income from partnership", c["statutory"], "key")]
+    own += [(k, v, amt, "") for k, v, amt in (
+        ("B15", "Partnership loss this year", c["loss"]), ("B9", "Rent (add to any other rent)", f["B2"]),
+        ("B10", "Interest (add to any other interest)", f["B1"]), ("B18", "Donations (add to your own)", f["C3"])) if amt]
+    note = f"B2 is A13 less capital allowance of RM {c['ca_used']:,.2f}."
+    if c["ca_cf"]:
+        note += f" RM {c['ca_cf']:,.2f} of capital allowance is left for YA {ya + 1}."
+    return _sheet(
+        no,
+        _sheet_head("CP30 Draft", f"YA {ya}", [("Period", _period(d)), ("Prepared", _fmt_date(_date.today().isoformat()))]),
+        _sheet_columns("PARTNER", c["name"], [], "SHARE", f'<div class="name">{c["share"]:g}%</div>'),
+        _draft_note("the CP30"),
+        _sec("CP30: YOUR SHARE OF THE PARTNERSHIP"), _bb_table(rows, "CP30"),
+        _sec("WHAT TO ENTER IN YOUR OWN BORANG B"), _bb_table(own),
+        f'<div class="small" style="margin-top:6pt">{_esc(note)}</div>',
+        f"""<div class="small box">File your own Borang B by 30 June {ya + 1}. Keep the CP30 for 7 years; it isn't sent to LHDN.
+            Estimate only; confirm with your tax agent.</div>""",
+        '<table class="sign"><tr><td><div class="small">Prepared by (precedent partner)</div></td>'
+        '<td><div class="small">Date</div></td></tr></table>',
+        thanks=f"{no} · Draft",
+    )
 
 
 def render_tutor_statement_pdf(doc_no: str, year: int, tutor: dict, payments: list) -> bytes:

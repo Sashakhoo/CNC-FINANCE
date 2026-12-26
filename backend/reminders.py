@@ -1,7 +1,7 @@
 """
 Tax deadline and SSM renewal reminders, sent by the Telegram bot to everyone in
 ALLOWED_USER_IDS (a private chat's id is the user's id). Main company only,
-like the rest of the bot.
+like the rest of the bot, except for the date a partnership's Borang P is due.
 
 A loop in main.py calls run() every 15 minutes. Each reminder is recorded
 before it is sent, so restarts and redeploys never repeat one, and a day
@@ -51,8 +51,9 @@ def set_cp500(on: bool):
     _claim("cp500:on") if on else _clear("cp500:on")
 
 
-def set_filed(year: int, filed: bool = True):
-    _claim(f"filed:{year}") if filed else _clear(f"filed:{year}")
+def set_filed(year: int, filed: bool = True, form: str = "B"):
+    key = f"filed:{year}" if form == "B" else f"filed:{form}:{year}"
+    _claim(key) if filed else _clear(key)
 
 
 def renewals() -> list:
@@ -73,9 +74,9 @@ def remove_renewal(name: str) -> bool:
 
 # --- the calendar -----------------------------------------------------------
 
-def _first_year() -> int:
+def _first_year(company: str = None) -> int:
     """The first year of assessment: the year the business started."""
-    started = str(companies.profile().get("commenced") or "")[:4]
+    started = str(companies.profile(company).get("commenced") or "")[:4]
     return int(started) if started.isdigit() else 0
 
 
@@ -108,6 +109,15 @@ def deadlines(today: date) -> list:
             f"{name} expires", f"Renew it, then send the new date: <code>/renewal {name} YYYY-MM-DD</code>\n"
             f"Not keeping it? <code>/renewal {name} off</code>")
 
+    for key in storage.COMPANY_KEYS:
+        partnership = companies.profile(key)
+        for ya in (today.year - 1, today.year):
+            if partnership["is_partnership"] and ya >= _first_year(key) and not _has(f"filed:P:{ya}"):
+                add(f"formp:{ya}:{key}", date(ya + 1, 6, 30), (60, 30, 7, 1, 0),
+                    f"Borang P for {ya}: {escape(partnership['short_name'])}",
+                    "The first-named partner files it and gives each partner a CP30. Every partner then files their own "
+                    f"Borang B. Switch company on the Tax page for the drafts. Done? Send <code>/filed p {ya}</code>.")
+
     for ya in (today.year - 1, today.year):
         if ya < _first_year():
             continue
@@ -127,7 +137,7 @@ def deadlines(today: date) -> list:
             "Check your Borang B draft on the Tax page against the new form, then copy it into MyTax.")
         add(f"formb:{ya}", date(nxt, 6, 30), (60, 30, 14, 7, 3, 1, 0), f"Borang B for {ya} is due",
             f"File at mytax.hasil.gov.my and pay any balance. Once it's done, send <code>/filed {ya}</code> to stop "
-            "these reminders. A partnership files its own Borang P.")
+            "these reminders.")
         add(f"grace:{ya}", date(nxt, 7, 15), (14, 3, 0), f"Borang B for {ya} is not marked as filed",
             f"The due date was 30 June. LHDN has accepted e-Filing until 15 July in past years, so file now. "
             f"Already done? Send <code>/filed {ya}</code>.", overdue=True)
@@ -154,7 +164,7 @@ def due_now(today: date) -> list:
         when = "" if d["id"].startswith("ssmlate") else f"{_day(d['date'])} ({_when(days)})\n"
         text = f"⏰ <b>{d['title']}</b>\n{when}\n{d['text']}"
         kind, ya = d["id"].split(":")[:2]
-        missing = 0 if kind in ("cp500", "ssm", "ssmlate", "renew") else len(receipts.missing(int(ya)))
+        missing = 0 if kind in ("cp500", "ssm", "ssmlate", "renew", "formp") else len(receipts.missing(int(ya)))
         if missing:
             text += f"\n\n📎 {missing} expense(s) in {ya} have no receipt. Send <code>/receipts {ya}</code> for the list."
         out.append((f"sent:{d['id']}:{lead}", text))

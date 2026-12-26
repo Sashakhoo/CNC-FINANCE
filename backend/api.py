@@ -29,6 +29,7 @@ import lms_quotes
 import tax
 import receipts
 import borang_b
+import borang_p
 import stamp_store
 import quote_store
 import quote_pdf
@@ -1108,6 +1109,53 @@ def save_borang_b(year: int, body: BorangBIn):
 def borang_b_pdf(year: int):
     _sole_proprietor(year)
     return _pdf_response(pdf_generator.render_borang_b_pdf(borang_b.draft(year)), f"Borang-B-Draft-YA{year}.pdf")
+
+
+# --- tax (Borang P draft and CP30, partnerships only) ----------------------
+
+def _partnership(year: int):
+    if not companies.profile()["is_partnership"]:
+        raise HTTPException(422, "Borang P is for a partnership. A sole proprietor files Borang B.")
+    if not 2000 <= year <= 2100:
+        raise HTTPException(422, "Unknown year")
+
+
+@router.get("/tax/borang-p", dependencies=[Depends(auth.require_cap("transactions"))])
+def get_borang_p(year: int):
+    _partnership(year)
+    return {**borang_p.draft(year), "form": {"inputs": borang_p.INPUTS, "partner": borang_p.PARTNER_INPUTS}}
+
+
+class BorangPIn(BaseModel):
+    amounts: dict[str, float] = {}
+    disallowed: list[int] = Field([], max_length=5000)
+    partners: dict[str, dict[str, float]] = {}
+
+
+@router.put("/tax/borang-p", dependencies=[Depends(auth.require_cap("transactions"))])
+def save_borang_p(year: int, body: BorangPIn):
+    _partnership(year)
+    try:
+        borang_p.save_inputs(year, body.model_dump())
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return get_borang_p(year)
+
+
+@router.get("/tax/borang-p/pdf", dependencies=[Depends(auth.require_cap("transactions"))])
+def borang_p_pdf(year: int):
+    _partnership(year)
+    return _pdf_response(pdf_generator.render_borang_p_pdf(borang_p.draft(year)), f"Borang-P-Draft-YA{year}.pdf")
+
+
+@router.get("/tax/cp30/{n}", dependencies=[Depends(auth.require_cap("transactions"))])
+def cp30_pdf(n: int, year: int):
+    _partnership(year)
+    d = borang_p.draft(year)
+    partner = next((c for c in d["cp30"] if c["n"] == n), None)
+    if not partner:
+        raise HTTPException(404, "Partner not found")
+    return _pdf_response(pdf_generator.render_cp30_pdf(d, partner), f"CP30-YA{year}-Partner-{n}.pdf")
 
 
 # --- freelance tutors (payment statements) --------------------------------

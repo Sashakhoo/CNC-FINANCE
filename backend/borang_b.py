@@ -132,6 +132,7 @@ RELIEFS = [
 ]
 OTHER_INPUTS = [
     ("b2", "B2", "Your share of partnership income"),
+    ("loss_p", "B15", "Your share of a partnership's loss this year"),
     ("b5", "B5", "Business losses brought forward"),
     ("ca_bf", "B1", "Unused capital allowance brought forward"),
     ("b7", "B7", "Job income (gross, from your EA form)"),
@@ -146,33 +147,46 @@ OTHER_INPUTS = [
 INPUT_KEYS = {k for _, _, _, parts in RELIEFS for k, *_ in parts} | {k for k, *_ in OTHER_INPUTS}
 
 
-def clean_inputs(raw: dict) -> dict:
+def clean_amounts(raw: dict | None, allowed: set) -> dict:
     """Raises ValueError with a message for the user."""
     amounts = {}
-    for k, v in (raw.get("amounts") or {}).items():
-        if k not in INPUT_KEYS:
+    for k, v in (raw or {}).items():
+        if k not in allowed:
             raise ValueError(f"Unknown field {k}")
         v = float(v or 0)
         if not math.isfinite(v) or v < 0 or v > 1e9:
             raise ValueError("Amounts must be zero or more")
         if v:
             amounts[k] = v
+    return amounts
+
+
+def clean_inputs(raw: dict) -> dict:
+    amounts = clean_amounts(raw.get("amounts"), INPUT_KEYS)
     if amounts.get("h22_500") and amounts.get("h22_750"):
         raise ValueError("H22 is for one home: fill in only one of the two lines")
     return {"amounts": amounts, **{k: sorted({int(i) for i in raw.get(k) or []}) for k in ("personal", "wages")}}
 
 
-def get_inputs(year: int) -> dict:
+def load(year: int) -> dict | None:
     with storage.get_conn() as conn:
         r = conn.execute("SELECT data FROM tax_inputs WHERE year = ?", (year,)).fetchone()
-    return json.loads(r["data"]) if r else {"amounts": {}, "personal": [], "wages": []}
+    return json.loads(r["data"]) if r else None
 
 
-def save_inputs(year: int, raw: dict):
-    data = json.dumps(clean_inputs(raw))
+def store(year: int, clean: dict):
+    data = json.dumps(clean)
     with storage.get_conn() as conn:
         conn.execute("INSERT INTO tax_inputs(year, data) VALUES (?, ?) ON CONFLICT(year) DO UPDATE SET "
                      "data = excluded.data, updated_at = CURRENT_TIMESTAMP", (year, data))
+
+
+def get_inputs(year: int) -> dict:
+    return load(year) or {"amounts": {}, "personal": [], "wages": []}
+
+
+def save_inputs(year: int, raw: dict):
+    store(year, clean_inputs(raw))
 
 
 def relief_rows(amounts: dict) -> list:
@@ -195,7 +209,7 @@ def relief_rows(amounts: dict) -> list:
 
 # --- the draft --------------------------------------------------------------
 
-def _can_be_personal(t: dict) -> bool:
+def can_be_personal(t: dict) -> bool:
     return t["type"] == "out" and t["category"] not in (
         {tax.DRAWINGS, tax.CAPITAL_IN} | tax.LOAN_CATEGORIES | tax.SALES_RETURNS)
 
@@ -209,7 +223,7 @@ def draft(year: int) -> dict:
     amounts = saved["amounts"]
     get = lambda k: int(amounts.get(k, 0))             # the form takes whole ringgit
     txs = [t for t in storage.list_transactions() if str(t["date"]).startswith(str(year))]
-    can_personal = [t for t in txs if _can_be_personal(t)]
+    can_personal = [t for t in txs if can_be_personal(t)]
     can_wages = [t for t in txs if _can_be_wages(t)]
     total = lambda rows, ids: round(sum(float(t["amount"]) for t in rows if t["id"] in ids), 2)
     personal, wages = total(can_personal, saved["personal"]), total(can_wages, saved["wages"])
@@ -219,7 +233,7 @@ def draft(year: int) -> dict:
     adjusted = round(ledger_profit - wages + personal + ca["added_back"], 2)
     ca_available = round(ca["total"] + amounts.get("ca_bf", 0.0), 2)
     ca_used = min(ca_available, max(0.0, adjusted))
-    loss = int(max(0.0, -adjusted))
+    loss = int(max(0.0, -adjusted)) + get("loss_p")
 
     b = {"B1": int(max(0.0, adjusted) - ca_used), "B2": get("b2")}
     b["B4"] = b["B1"] + b["B2"]

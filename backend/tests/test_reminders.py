@@ -17,6 +17,8 @@ def app():
         with storage.get_conn() as conn:
             conn.execute("DELETE FROM reminder_log")
         renewed("")                                       # SSM has its own tests below
+        for ya in range(2026, 2031):                      # Borang P is tested in test_borang_p.py
+            reminders.set_filed(ya, form="P")
         yield
         renewed("2027-03-15")
 

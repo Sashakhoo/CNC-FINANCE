@@ -113,7 +113,10 @@ Technology and Solution (`cts`, a partnership). Nothing is ever combined.
   Load `company.js` on any new signed-in page, and `await Company.load()` first.
 - Never hardcode a company name, bank or address: use `companies.profile()`.
 - Telegram, LMS, Sales CRM, HRDC quotations, the seed and the one-off
-  migrations are for the main company only.
+  migrations are for the main company only. (The one exception: the bot
+  reminds about the partnership's Borang P due date, with no figures.)
+- Tax: `cnc` is a sole proprietorship (Borang B, `borang_b.py`); `cts` is a
+  partnership (Borang P and a CP30 per partner, `borang_p.py`). Each refuses the other's.
 - `cts` documents are numbered `CTS-INV-001`, `CTS-RCP-001`, ...
 
 ## Design system (preserve this — don't restyle)
