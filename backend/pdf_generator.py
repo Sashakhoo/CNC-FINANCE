@@ -759,6 +759,84 @@ def render_form_b_worksheet_pdf(ws: dict) -> bytes:
     return _page(body)
 
 
+def _bb_table(rows: list) -> str:
+    """rows: (field number, label, amount, css class). None = a sub-heading."""
+    out = ""
+    for no, label, amt, cls in rows:
+        val = "" if amt is None else f"({_rm(-amt)})" if amt < 0 else _rm(amt)
+        out += (f'<tr class="{cls}"><td style="width:46px;"><b>{_esc(no)}</b></td><td>{_esc(label)}</td>'
+                f'<td class="r">{val}</td></tr>')
+    return ('<table class="items ws"><tr><th>Field</th><th>Borang B</th><th class="r">Amount</th></tr>'
+            f'{out}</table>')
+
+
+def render_borang_b_pdf(d: dict) -> bytes:
+    """`d` comes from borang_b.draft(). Something to copy into MyTax, laid out
+    in the form's order. Not a copy of the form, and never submitted."""
+    ya, b, biz, band, pay = d["year"], d["fields"], d["business"], d["band"], d["payments"]
+    today = _date.today().strftime("%d %B %Y")
+
+    work = [("", "Net profit in the ledger", biz["ledger_profit"], "")]
+    if biz["wages"]:
+        work.append(("", "Less job wages logged as business income (see B7)", -biz["wages"], ""))
+    if biz["personal"]:
+        work.append(("", "Add personal costs (not deductible)", biz["personal"], ""))
+    if biz["assets_added_back"]:
+        work.append(("", "Add equipment logged as an expense (claimed as capital allowance)", biz["assets_added_back"], ""))
+    work.append(("", "Adjusted income" if biz["adjusted"] >= 0 else "Adjusted loss", biz["adjusted"], "total"))
+    work += [("", f"{r['name']}: bought {r['purchased']}, RM {r['base']:,.2f} at {r['rate']}", r["claim"], "sub")
+             for r in d["ca"]["rows"]]
+    work.append(("", "Less capital allowance", -biz["ca_used"], ""))
+    work.append(("B1", "Statutory income from business", b["B1"], "key"))
+
+    income = [("B1", "Business income", b["B1"], ""), ("B2", "Partnership income", b["B2"], ""),
+              ("B4", "Total business income", b["B4"], "total"), ("B5", "Less losses brought forward", b["B5"], ""),
+              ("B6", "B4 - B5", b["B6"], ""), ("B7", "Employment income", b["B7"], ""),
+              ("B9", "Rental income", b["B9"], ""), ("B10", "Interest, royalties and similar", b["B10"], ""),
+              ("B12", "Aggregate income", b["B12"], "total"), ("B14", "B12 - B13", b["B14"], ""),
+              ("B15", "Less this year's business loss", b["B15"], ""), ("B16", "B14 - B15", b["B16"], ""),
+              ("B18", "Less approved donations", b["B18"], ""), ("B19", "B16 - B17 - B18", b["B19"], ""),
+              ("B21", "Total income (self)", b["B21"], "total"), ("B23", "Combined total income", b["B23"], ""),
+              ("B24", "Total reliefs (from H23)", b["B24"], ""), ("B25", "Chargeable income", b["B25"], "key")]
+    reliefs = [(r["field"], r["label"] + (f" (you entered RM {r['claimed']:,.2f}; limited)"
+                if r["claimed"] > r["allowed"] + 1 else ""), r["allowed"], "") for r in d["reliefs"]]
+    reliefs.append(("H23", "Total reliefs", b["B24"], "key"))
+    taxes = [("B28a", f"Tax on the first RM {band['first']:,.0f}", b["B28a"], ""),
+             ("B28b", f"Tax on the remaining RM {band['rest']:,.0f} at {band['rate']:g}%", b["B28b"], ""),
+             ("B30", "Total income tax (also B29 and B31)", b["B30"], "total"),
+             ("B32", f"Less rebates: self RM {d['rebate']:,.2f}, zakat RM {d['zakat']:,.2f}", b["B32"], ""),
+             ("B33", "Tax charged", b["B33"], ""), ("B36", "Tax payable", b["B36"], "total"),
+             ("B38", f"Already paid: PCB RM {pay['pcb']:,.2f}, section 107D RM {pay['s107d']:,.2f}, "
+                     f"CP500 RM {pay['cp500']:,.2f}", b["B38"], ""),
+             ("B39", "Balance to pay" if b["B39"] >= 0 else "Overpaid (tick X on the form)", abs(b["B39"]), "key")]
+    carry = [(t, v) for t, v in (("Business loss to carry forward", biz["loss_cf"]),
+                                 ("Older losses still unused", biz["losses_bf_left"]),
+                                 ("Capital allowance to carry forward", biz["ca_cf"])) if v]
+    warn = "".join(f"<li>{_esc(w)}</li>" for w in d["warnings"])
+    body = (
+        WS_CSS
+        + _header("BORANG B DRAFT", f"Year of Assessment {ya}",
+                  [("Basis period", f"1 Jan – 31 Dec {ya}"), ("Prepared", today)], None)
+        + '<div class="muted"><b>Not the official form and not for submission.</b> LHDN accepts Borang B online only. '
+          'Copy each amount into the same field number at mytax.hasil.gov.my. Fields not listed here are nil or not covered.</div>'
+        + (f'<h2 class="sec">CHECK BEFORE FILING</h2><ul style="font-size:8.5pt;">{warn}</ul>' if warn else "")
+        + '<h2 class="sec">HOW B1 IS WORKED OUT</h2>' + _bb_table(work)
+        + '<h2 class="sec">BAHAGIAN BA: CHARGEABLE INCOME</h2>' + _bb_table(income)
+        + '<h2 class="sec">BAHAGIAN H: RELIEFS</h2>' + _bb_table(reliefs)
+        + '<h2 class="sec">BAHAGIAN BB AND BC: TAX</h2>' + _bb_table(taxes)
+        + (f'<h2 class="sec">CARRY FORWARD TO YA {ya + 1}</h2>' + _bb_table([("", t, v, "") for t, v in carry]) if carry else "")
+        + '<h2 class="sec">TYPE STRAIGHT INTO MYTAX</h2><div class="ws-note">Name, IC and tax number (TIN), Bahagian A '
+          'details, spouse and children, phone, email and addresses (Bahagian D), bank account for refunds (D10), and '
+          'e-commerce (D6). For the business profit and loss and balance sheet, use the Form B Worksheet.</div>'
+        + '<div class="ws-note">Not covered: joint assessment, dividends above RM100,000, foreign income, incentives, '
+          'section 132/133 relief, child relief split 50/50 between parents, and assets sold during the year. '
+          f'Capital allowance assumes it was claimed every year since purchase. Borang B for YA {ya} is due '
+          f'30 June {ya + 1}. Keep records for 7 years. Estimate only; confirm with your tax agent.</div>'
+        + _footer(f"BORANG-B-YA{ya}", payment_terms=False, thanks="")
+    )
+    return _page(body)
+
+
 def render_tutor_statement_pdf(doc_no: str, year: int, tutor: dict, payments: list) -> bytes:
     """Yearly statement of fees paid to a freelance tutor (not employment,
     so no EA form). `payments`: ledger transactions; an "in" row is money

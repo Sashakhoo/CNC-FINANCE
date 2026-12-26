@@ -419,6 +419,13 @@ def insert_asset(name, category, cost, dep=0.0) -> int:
         return cur.lastrowid
 
 
+def update_asset_tax(aid: int, purchased: str, ca_class: str, expensed: bool) -> bool:
+    """What capital allowance needs. The columns are added by borang_b.init_db()."""
+    with get_conn() as conn:
+        return conn.execute("UPDATE assets SET purchased = ?, ca_class = ?, expensed = ? WHERE id = ?",
+                            (purchased, ca_class, int(expensed), aid)).rowcount > 0
+
+
 def invoice_total(inv) -> float:
     """What the customer owes in full: line items less discount, plus tax
     (the `amount` column holds the pre-discount subtotal)."""

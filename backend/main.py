@@ -29,6 +29,7 @@ import gemini_parser
 import pdf_generator
 import lms_sync
 import receipts
+import borang_b
 import stamp_store
 import stamp_api
 import quote_store
@@ -112,6 +113,7 @@ def on_startup():
     companies.init_db()
     quote_store.init_db()
     receipts.init_db()
+    borang_b.init_db()
     auth.seed_users()
     if seed.seed_if_empty():
         print("Seeded historical ledger (Apr-Aug 2026) into an empty database.")
@@ -126,6 +128,7 @@ def on_startup():
                 storage.init_db()
                 quote_store.init_db()
                 receipts.init_db()
+                borang_b.init_db()
                 stamp_store.init_db()
                 stamp_api.seed_defaults()
 

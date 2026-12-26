@@ -67,6 +67,15 @@
     .print-all-fin .subview{display:block !important; margin-bottom:26px; break-inside:avoid;}
     .card{box-shadow:none;}
   }
+  /* Borang B draft */
+  .bb-warn{margin:12px 0; padding-left:18px; font-size:12.5px; color:var(--gold-text);} .bb-warn:empty{display:none;}
+  #bb-inputs details{border-top:1px solid var(--line); padding:10px 0;}
+  #bb-inputs summary{cursor:pointer; font-weight:600; font-size:13.5px;}
+  .bb-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px 16px; margin-top:12px; align-items:end;}
+  .bb-grid .field input{width:100%;}
+  .bb-list{max-height:260px; overflow:auto; margin-top:8px;}
+  .bb-list label{display:flex; gap:10px; align-items:baseline; padding:5px 0; font-size:12.5px;}
+  .bb-list input{width:auto; flex:none;} .bb-list .amt{margin-left:auto; white-space:nowrap;}
   /* Receipt links under a ledger entry */
   .rcpt{display:flex; gap:12px; margin-top:4px; white-space:nowrap;}
   .rcpt a, .rcpt button{background:none; border:0; padding:0; font:inherit; font-size:11.5px; color:var(--dim); text-decoration:underline; text-underline-offset:2px; cursor:pointer;}
@@ -460,10 +469,14 @@
           <div class="field"><label>Category</label><input type="text" id="as-category" placeholder="IT Equipment…" required></div>
           <div class="field"><label>Cost (RM)</label><input type="number" id="as-cost" step="0.01" min="0" required></div>
           <div class="field"><label>Accum. Depreciation (RM)</label><input type="number" id="as-dep" step="0.01" min="0" value="0"></div>
+          <div class="field"><label for="as-purchased">Bought on</label><input type="date" id="as-purchased"></div>
+          <div class="field"><label for="as-class">Type for tax</label><select id="as-class"></select></div>
+          <div class="field"><label for="as-expensed">Cost already in the ledger?</label><select id="as-expensed"><option value="1">Yes, as an expense</option><option value="">No</option></select></div>
           <button class="pill-btn dark" type="submit">＋ Add Asset</button>
         </form>
         <div class="panel-head"><span class="panel-title">Fixed Asset Register</span><span class="top-note">Not derivable from bank statements — add manually</span></div>
-        <table><thead><tr><th>Asset</th><th>Category</th><th style="text-align:right;">Cost</th><th style="text-align:right;">Depreciation</th><th style="text-align:right;">Net Book Value</th><th></th></tr></thead><tbody id="as-body"></tbody></table>
+        <div class="empty-note" style="margin-bottom:8px;">The purchase date and type are used for capital allowance in the Borang B draft. If the cost is also in the ledger as an expense, it is added back so you don't claim it twice.</div>
+        <table><thead><tr><th>Asset</th><th>Category</th><th style="text-align:right;">Cost</th><th style="text-align:right;">Depreciation</th><th style="text-align:right;">Net Book Value</th><th>For capital allowance</th><th></th></tr></thead><tbody id="as-body"></tbody></table>
       </div>
     </div>
 
@@ -541,7 +554,7 @@
       </div>
       <div id="tax-sole">
       <div class="card">
-        <div class="panel-head"><span class="panel-title">Income Tax (Form B) &amp; Zakat</span><button class="pill-btn dark small" data-cap="transactions" onclick="openFormBWorksheet()">Form B Worksheet</button></div>
+        <div class="panel-head"><span class="panel-title">Quick estimate: Income Tax &amp; Zakat</span><button class="pill-btn dark small" data-cap="transactions" onclick="openFormBWorksheet()">Form B Worksheet</button></div>
         <form class="inline" onsubmit="return false;">
           <div class="field"><label>Year of Assessment</label><select id="tax-year" onchange="render()"></select></div>
           <div class="field"><label>EPF + Life Ins. (max 7,000)</label><input type="number" id="tax-rel-epf" class="tax-in" value="0" min="0" step="1" oninput="render()"></div>
@@ -557,6 +570,19 @@
           <div class="m-card"><div class="m-label">Tax-free Headroom</div><div class="m-val" id="tax-headroom">RM 0</div></div>
           <div class="m-card"><div class="m-label">Estimated Zakat Payable</div><div class="m-val" id="zakat-payable">RM 0</div></div>
         </div>
+      </div>
+      <div class="card" style="margin-top:14px;" data-cap="transactions" id="bb-card">
+        <div class="panel-head"><span class="panel-title">Borang B draft</span><span class="top-note" id="bb-note"></span></div>
+        <div class="empty-note" style="margin-bottom:10px;">Your figures under LHDN's own field numbers, to copy into MyTax. LHDN takes Borang B online only, so this isn't submitted. It includes capital allowance and tax already paid, which the quick estimate above leaves out.</div>
+        <div class="stat-mini" id="bb-stats"></div>
+        <ul id="bb-warnings" class="bb-warn"></ul>
+        <form id="bb-form" onsubmit="saveBorangB(); return false;" oninput="bbDirty = true">
+          <div id="bb-inputs"></div>
+          <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
+            <button class="pill-btn dark" type="submit">Save and recalculate</button>
+            <button class="pill-btn" type="button" onclick="openBorangB()">Open draft PDF</button>
+          </div>
+        </form>
       </div>
       <div class="grid-2" style="margin-top:14px;">
         <div class="card">
@@ -940,7 +966,7 @@ function showLogin(){
   // the DOM behind the (blurred) login card, not just a visual cover.
   transactions = []; contacts = []; invoices = []; quotations = []; assets = []; notesText = ''; receiptMap = {};
   currentUser = null;
-  tutors = []; tutorsKey = ''; closeTutorForm();
+  tutors = []; tutorsKey = ''; closeTutorForm(); clearBorangB();
   document.getElementById('tutor-rows').innerHTML = '';
   try { render(); } catch(_){}
   const ta = document.getElementById('notes-textarea'); if(ta) ta.value = '';
@@ -1576,11 +1602,31 @@ async function addAsset(e){
     category: document.getElementById('as-category').value,
     cost: parseFloat(document.getElementById('as-cost').value),
     dep: parseFloat(document.getElementById('as-dep').value || 0),
+    purchased: document.getElementById('as-purchased').value || null,
+    ca_class: document.getElementById('as-class').value,
+    expensed: !!document.getElementById('as-expensed').value,
   };
   await api('/assets', { method:'POST', body: JSON.stringify(body) });
   e.target.reset();
   await loadState();
   return false;
+}
+// Keep in step with CA_CLASSES in backend/borang_b.py.
+const CA_CLASSES = {'':'Choose type…', ict:'Computer, phone, tablet or software', office:'Office equipment, furniture', machinery:'General plant and machinery',
+  heavy:'Heavy machinery', commercial:'Van, lorry, commercial vehicle', car_new:'Car, bought new', car_used:'Car, bought used'};
+const caOptions = v => Object.entries(CA_CLASSES).map(([k, t]) => `<option value="${k}"${k === (v || '') ? ' selected' : ''}>${t}</option>`).join('');
+document.getElementById('as-class').innerHTML = caOptions('');
+function assetTaxCell(a){
+  const save = `onchange="saveAssetTax(${a.id})"`;
+  return `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+    <input type="date" id="at-date-${a.id}" aria-label="Bought on" value="${a.purchased || ''}" ${save} style="width:auto;">
+    <select id="at-class-${a.id}" aria-label="Type for tax" ${save} style="width:auto;">${caOptions(a.ca_class)}</select>
+    <label style="font-size:12px; white-space:nowrap;"><input type="checkbox" id="at-exp-${a.id}" ${a.expensed ? 'checked' : ''} ${save} style="width:auto;"> cost is in the ledger</label></div>`;
+}
+async function saveAssetTax(id){
+  const el = k => document.getElementById(`at-${k}-${id}`);
+  await api('/assets/' + id, { method:'PATCH', body: JSON.stringify({purchased: el('date').value || null, ca_class: el('class').value, expensed: el('exp').checked}) });
+  await loadState();
 }
 async function deleteAsset(id){
   if(!await confirmDialog('Delete this asset?')) return;
@@ -1885,6 +1931,7 @@ function renderTax(){
   }).join('');
 
   saveTaxInputs();
+  maybeLoadBorangB(chosen);
   maybeLoadTutors(chosen);
 }
 
@@ -1895,6 +1942,60 @@ const TUTOR_FIELDS = ['ic','tax_no','phone','email','address'];
 
 function escHtml(v){
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* Borang B draft. Every figure comes from backend/borang_b.py. */
+let bb = null, bbKey = '', bbDirty = false;
+function clearBorangB(){
+  bb = null; bbKey = ''; bbDirty = false;
+  ['bb-stats','bb-warnings','bb-inputs','bb-note'].forEach(id => { document.getElementById(id).textContent = ''; });
+}
+async function maybeLoadBorangB(year){
+  const caps = (currentUser && currentUser.caps) || [];
+  const key = year + '|' + stateGen;
+  if(!caps.includes('transactions') || key === bbKey) return;
+  if(bbDirty && bb && String(bb.year) === year) return;      // don't wipe what is being typed
+  bbKey = key;
+  try { const d = await api('/tax/borang-b?year=' + encodeURIComponent(year)); if(bbKey === key) renderBorangB(d); }
+  catch(e){ if(bbKey === key) bbKey = ''; }
+}
+function renderBorangB(d){
+  const open = new Set([...document.querySelectorAll('#bb-inputs details[open]')].map(x => x.dataset.k));
+  bb = d; bbDirty = false;
+  const f = d.fields, rm = n => 'RM ' + Number(n).toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
+  document.getElementById('bb-note').textContent = 'YA ' + d.year + ' · due 30 June ' + (d.year + 1);
+  document.getElementById('bb-stats').innerHTML = [['B1 Business income', f.B1], ['B24 Reliefs', f.B24], ['B25 Chargeable income', f.B25],
+    [f.B39 < 0 ? 'B39 Overpaid' : 'B39 Balance to pay', Math.abs(f.B39)]]
+    .map(([l, v]) => `<div class="m-card"><div class="m-label">${l}</div><div class="m-val">${rm(v)}</div></div>`).join('');
+  document.getElementById('bb-warnings').innerHTML = d.warnings.map(w => `<li>${escHtml(w)}</li>`).join('');
+  const input = (key, label, max, count) => `<div class="field"><label for="bb-${key}">${escHtml(label)}</label>
+    <input type="number" id="bb-${key}" data-bb="${key}" min="0" ${max != null && count ? `max="${max}"` : ''} step="${count ? 1 : 0.01}" value="${d.inputs.amounts[key] ?? ''}" placeholder="0"></div>`;
+  const lim = n => n == null ? '' : ` (max ${Number(n).toLocaleString('en-MY')})`;
+  const reliefs = d.form.reliefs.map(([no, label, limit, parts]) => parts.map(([key, sub, cap, unit]) =>
+    input(key, `${no} ${sub ? sub + (unit ? '' : lim(cap ?? limit)) : label + (unit ? '' : lim(limit))}`, cap, !!unit)).join('')).join('');
+  const picks = (name, rows) => rows.length ? `<div class="bb-list">` + rows.map(t => `<label><input type="checkbox" data-pick="${name}" value="${t.id}" ${d.inputs[name].includes(t.id) ? 'checked' : ''}>
+    <span>${escHtml(t.date)} · ${escHtml(t.description)}</span><span class="amt">${rm(t.amount)}</span></label>`).join('') + '</div>' : '<div class="empty-note">None this year.</div>';
+  const box = (k, title, html) => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${title}</summary>${html}</details>`;
+  const n = name => d.inputs[name].length ? ` (${d.inputs[name].length} ticked)` : '';
+  document.getElementById('bb-inputs').innerHTML =
+    box('other', 'Other income and tax already paid', `<div class="bb-grid">${d.form.other.map(([k, no, l]) => input(k, no + ' ' + l)).join('')}</div>`) +
+    box('reliefs', 'Reliefs (Bahagian H)', `<div class="empty-note" style="margin-top:8px;">Enter what you spent; the limits are applied for you. H1, RM9,000, is automatic.</div><div class="bb-grid">${reliefs}</div>`) +
+    box('personal', 'Personal costs in the ledger' + n('personal'), '<div class="empty-note" style="margin-top:8px;">Tick anything that was not for the business, such as a personal car loan, school fees or family allowance.</div>' + picks('personal', d.can_personal)) +
+    box('wages', 'Job wages logged as Other Income' + n('wages'), '<div class="empty-note" style="margin-top:8px;">Tick only pay from an employer who gives you an EA form. Freelance teaching fees stay in B1.</div>' + picks('wages', d.can_wages));
+}
+async function saveBorangB(){
+  if(!bb) return;
+  const amounts = {}, picked = n => [...document.querySelectorAll(`[data-pick=${n}]:checked`)].map(x => Number(x.value));
+  document.querySelectorAll('[data-bb]').forEach(x => { if(Number(x.value)) amounts[x.dataset.bb] = Number(x.value); });
+  renderBorangB(await api('/tax/borang-b?year=' + bb.year, {method:'PUT', body: JSON.stringify({amounts, personal: picked('personal'), wages: picked('wages')})}));
+}
+async function openBorangB(){
+  if(!bb) return;
+  const tab = window.open('', '_blank');                    // opened now, or the browser blocks it after the save
+  try { if(bbDirty) await saveBorangB(); }
+  catch(e){ if(tab) tab.close(); return; }
+  const url = '/api/tax/borang-b/pdf?year=' + bb.year;
+  if(tab) tab.location = url; else window.open(url, '_blank');
 }
 
 async function maybeLoadTutors(year){
@@ -2045,8 +2146,9 @@ function render(){
     <tr><td>${a.name}</td><td>${a.category}</td><td style="text-align:right;" class="amt">${fmt(a.cost)}</td>
     <td style="text-align:right;" class="amt">${fmt(a.dep)}</td>
     <td style="text-align:right;" class="amt">${fmt(a.cost-a.dep)}</td>
+    <td>${assetTaxCell(a)}</td>
     <td><button class="pill-btn danger small" data-cap="assets" onclick="deleteAsset(${a.id})">Delete</button></td></tr>`).join('')
-    : `<tr><td colspan="6" class="empty-note">No assets yet — add a fixed asset above.</td></tr>`;
+    : `<tr><td colspan="7" class="empty-note">No assets yet — add a fixed asset above.</td></tr>`;
 
   // Non-current assets
   document.getElementById('bs-nbv').textContent = fmt(t.totalNBV);

@@ -12,6 +12,7 @@ both surfaces produce byte-identical documents.
 import hmac
 import os
 import tempfile
+from datetime import date as _date
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -27,6 +28,7 @@ import lms_invoices
 import lms_quotes
 import tax
 import receipts
+import borang_b
 import stamp_store
 import quote_store
 import quote_pdf
@@ -679,11 +681,26 @@ def remove_invoice(iid: int):
 
 # --- assets --------------------------------------------------------
 
-class AssetIn(BaseModel):
+class AssetTax(BaseModel):
+    purchased: _date | None = None
+    ca_class: str = ""
+    expensed: bool = False     # the cost is also in the ledger as an expense
+
+
+class AssetIn(AssetTax):
     name: str
     category: str
     cost: float
     dep: float = 0.0
+
+
+def _save_asset_tax(aid: int, body: AssetTax):
+    if body.ca_class and body.ca_class not in borang_b.CA_CLASSES:
+        raise HTTPException(422, "Unknown asset type")
+    if not storage.update_asset_tax(aid, body.purchased.isoformat() if body.purchased else "",
+                                    body.ca_class, body.expensed):
+        raise HTTPException(404, "Asset not found")
+    return next(a for a in storage.list_assets() if a["id"] == aid)
 
 
 @router.get("/assets", dependencies=[Depends(auth.require_cap("ledger"))])
@@ -693,8 +710,14 @@ def get_assets():
 
 @router.post("/assets", dependencies=[Depends(auth.require_cap("assets"))])
 def create_asset(body: AssetIn):
-    aid = storage.insert_asset(body.name, body.category, body.cost, body.dep)
-    return next(a for a in storage.list_assets() if a["id"] == aid)
+    if body.ca_class and body.ca_class not in borang_b.CA_CLASSES:
+        raise HTTPException(422, "Unknown asset type")
+    return _save_asset_tax(storage.insert_asset(body.name, body.category, body.cost, body.dep), body)
+
+
+@router.patch("/assets/{aid}", dependencies=[Depends(auth.require_cap("assets"))])
+def edit_asset_tax(aid: int, body: AssetTax):
+    return _save_asset_tax(aid, body)
 
 
 @router.delete("/assets/{aid}", dependencies=[Depends(auth.require_cap("assets"))])
@@ -1048,6 +1071,43 @@ def form_b_worksheet(year: int, epf: float = 0, socso: float = 0, lifestyle: flo
     ws = tax.form_b_worksheet(year, epf=epf, socso=socso, lifestyle=lifestyle,
                               other_reliefs=other, zakat_paid=zakat)
     return _pdf_response(pdf_generator.render_form_b_worksheet_pdf(ws), f"Form-B-Worksheet-YA{year}.pdf")
+
+
+# --- tax (Borang B draft) -------------------------------------------------
+
+def _sole_proprietor(year: int):
+    if companies.profile()["is_partnership"]:
+        raise HTTPException(422, "Borang B is for a sole proprietor. A partnership files Borang P.")
+    if not 2000 <= year <= 2100:
+        raise HTTPException(422, "Unknown year")
+
+
+@router.get("/tax/borang-b", dependencies=[Depends(auth.require_cap("transactions"))])
+def get_borang_b(year: int):
+    _sole_proprietor(year)
+    return {**borang_b.draft(year), "form": {"other": borang_b.OTHER_INPUTS, "reliefs": borang_b.RELIEFS}}
+
+
+class BorangBIn(BaseModel):
+    amounts: dict[str, float] = {}
+    personal: list[int] = Field([], max_length=5000)
+    wages: list[int] = Field([], max_length=5000)
+
+
+@router.put("/tax/borang-b", dependencies=[Depends(auth.require_cap("transactions"))])
+def save_borang_b(year: int, body: BorangBIn):
+    _sole_proprietor(year)
+    try:
+        borang_b.save_inputs(year, body.model_dump())
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return get_borang_b(year)
+
+
+@router.get("/tax/borang-b/pdf", dependencies=[Depends(auth.require_cap("transactions"))])
+def borang_b_pdf(year: int):
+    _sole_proprietor(year)
+    return _pdf_response(pdf_generator.render_borang_b_pdf(borang_b.draft(year)), f"Borang-B-Draft-YA{year}.pdf")
 
 
 # --- freelance tutors (payment statements) --------------------------------
