@@ -157,7 +157,8 @@ td, th { padding: 0; vertical-align: top; text-align: left; font-weight: normal;
 .lines .nw { white-space: nowrap; }
 .warn { margin: 0; padding-left: 14pt; }
 .acct .lbl { margin: 11pt 0 3pt; }
-.acct .lines td { padding-top: 1.5pt; padding-bottom: 1.5pt; line-height: 13pt; }
+.acct .lines td { padding-top: 1pt; padding-bottom: 1pt; line-height: 13pt; }
+.acct .lines tr.total, .acct .lines tr.key { page-break-before: avoid; }
 .acct .sign { margin-top: 48pt; }
 .foot { position: running(foot); border-top: .75pt solid #e5e5e5; padding-top: 10pt; text-align: center;
         font-size: 7.875pt; line-height: 12.6pt; color: #666; }
@@ -809,8 +810,7 @@ def render_management_account_pdf(d: dict) -> bytes:
                        "PERIOD", f'<div class="name">{period}</div>'),
         _sec("SALES"), _accounts_table(sales),
         (_sec("OTHER INCOME") + _accounts_table(other)) if other else "",
-        _sec("EXPENSES"), _accounts_table(costs),
-        _sec("RESULT"), _accounts_table(result),
+        _sec("EXPENSES"), _accounts_table(costs + result),     # one table: the result never lands on its own page
         '</div><div class="acct" style="page-break-before: always">',
         _sheet_head("Management Account", "Balance Sheet", meta),
         _sheet_columns("BUSINESS", d["name"], [], "AS AT", f'<div class="name">{end}</div>'),
