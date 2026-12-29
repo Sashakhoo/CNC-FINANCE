@@ -38,7 +38,7 @@ export function Header() {
         <button type="button" className="icon-btn lg:hidden" onClick={() => setSidebar(true)} aria-label={tr('Open menu')}><MenuIcon size={17} /></button>
         <div className="font-display text-[15px] text-mute">{tr(title)}</div>
         <div className="flex-1" />
-        {me?.can_edit && <button type="button" className="icon-btn" data-tour="guide" onClick={() => setTour(true)} aria-label={t('Guide')} title={t('Guide')}><HelpCircle size={17} /></button>}
+        {me && me.role !== 'VIEWER' && <button type="button" className="icon-btn" data-tour="guide" onClick={() => setTour(true)} aria-label={t('Guide')} title={t('Guide')}><HelpCircle size={17} /></button>}
         <LangSwitch />
         <ThemeToggle />
         <span className="rounded-full" title={me ? `${me.username} · ${me.role}` : undefined}><UserAvatar name={me?.username ?? '?'} owner={me?.is_owner} size={40} /></span>
