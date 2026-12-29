@@ -21,6 +21,8 @@ import Campaigns, { CampaignDetail } from './pages/Campaigns';
 import Analytics from './pages/Analytics';
 import Jobs from './pages/Jobs';
 import Providers from './pages/Providers';
+import MyDay from './pages/MyDay';
+import Team from './pages/Team';
 import { Opportunities, Signals } from './pages/Intelligence';
 
 function Splash({ text, action }: { text: string; action?: React.ReactNode }) {
@@ -59,6 +61,8 @@ export default function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<Dashboard />} />
+          <Route path="my-day" element={<MyDay />} />
+          <Route path="team" element={me.data.role === 'ADMIN' ? <Team /> : <Navigate to="/my-day" replace />} />
           <Route path="prospects" element={<Prospects />} />
           <Route path="contacts" element={<Contacts />} />
           <Route path="contacts/:id" element={<ContactDetail />} />

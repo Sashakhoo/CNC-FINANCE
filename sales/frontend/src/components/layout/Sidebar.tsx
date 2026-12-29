@@ -1,8 +1,9 @@
 import clsx from 'clsx';
-import { Activity, BarChart3, Briefcase, Building2, Cog, Gauge, Grid3x3, LayoutGrid, LogOut, Megaphone, Radar, ScrollText, Target, Users, Workflow, X } from 'lucide-react';
+import { Activity, BarChart3, Briefcase, Building2, CalendarCheck, Cog, Gauge, Grid3x3, LayoutGrid, LogOut, Megaphone, Radar, ScrollText, Target, Users, UsersRound, Workflow, X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useUi } from '../../store/useUi';
 import { useMe, useLogout } from '../../hooks/useAuth';
+import { useT } from '../../i18n';
 import { launcherUrl } from '../../utils/hosts';
 import { UserAvatar } from '../common/Avatar';
 import logoDarkText from '../../assets/codencode-logo-dark-text.png';
@@ -18,9 +19,11 @@ export function Logo({ compact }: { compact?: boolean }) {
   );
 }
 
-const NAV: { section?: string; items: { to: string; label: string; icon: React.ReactNode }[] }[] = [
+const NAV: { section?: string; items: { to: string; label: string; icon: React.ReactNode; only?: string[] }[] }[] = [
   { items: [{ to: '/', label: 'Dashboard', icon: <LayoutGrid size={17} /> }] },
   { section: 'Sales', items: [
+    { to: '/my-day', label: 'My Day', icon: <CalendarCheck size={17} />, only: ['ADMIN', 'SALES'] },
+    { to: '/team', label: 'Team', icon: <UsersRound size={17} />, only: ['ADMIN'] },
     { to: '/prospects', label: 'Prospects', icon: <Target size={17} /> },
     { to: '/companies', label: 'Companies', icon: <Building2 size={17} /> },
     { to: '/contacts', label: 'Contacts', icon: <Users size={17} /> },
@@ -47,6 +50,7 @@ export function Sidebar() {
   const toast = useUi((s) => s.toast);
   const me = useMe().data;
   const logout = useLogout();
+  const { t } = useT();
 
   return (
     <>
@@ -62,14 +66,14 @@ export function Sidebar() {
           {NAV.map((g, i) => (
             <div key={i} className="mt-3 first:mt-1">
               {g.section && <div className="px-3 pb-1.5 pt-2 text-[10px] font-medium tracking-[0.16em] uppercase text-dim">{g.section}</div>}
-              {g.items.map((it) => (
+              {g.items.filter((it) => !it.only || it.only.includes(me?.role ?? '')).map((it) => (
                 <NavLink key={it.to} to={it.to} end={it.to === '/'} onClick={() => setOpen(false)}
                   className={({ isActive }) => clsx('flex items-center gap-3 h-10 px-3 rounded-full text-sm transition-colors mb-0.5',
                     isActive ? 'bg-fg text-bg font-medium' : 'text-mute hover:text-fg hover:bg-s2')}>
                   {({ isActive }) => (
                     <>
                       <span className={isActive ? 'text-bg' : ''} aria-hidden>{it.icon}</span>
-                      <span className="flex-1">{it.label}</span>
+                      <span className="flex-1">{t(it.label)}</span>
                       {isActive && <span className="w-1.5 h-1.5 rounded-full bg-lime" aria-hidden />}
                     </>
                   )}

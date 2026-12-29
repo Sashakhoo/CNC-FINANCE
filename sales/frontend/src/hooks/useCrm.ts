@@ -35,7 +35,7 @@ export function useCrmMutation<TBody, TResult = unknown>(fn: (body: TBody) => Pr
   return useMutation({
     mutationFn: fn,
     onSuccess: (r) => {
-      ['companies', 'prospects', 'analytics', 'company', 'contact', 'audit', 'suppression', 'searches', 'jobs', 'job', 'providers', 'signals', 'opportunities', 'drafts', 'campaigns'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ['companies', 'prospects', 'analytics', 'company', 'contact', 'audit', 'suppression', 'searches', 'jobs', 'job', 'providers', 'signals', 'opportunities', 'drafts', 'campaigns', 'sales'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       const msg = typeof opts.success === 'function' ? opts.success(r) : opts.success;
       if (msg) toast(msg);
       opts.onSuccess?.(r);

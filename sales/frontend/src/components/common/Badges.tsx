@@ -18,11 +18,11 @@ const STATUS_STYLE: Record<ProspectStatus, string> = {
 
 const STATUS_DOT: Partial<Record<ProspectStatus, string>> = { NEW: 'bg-fg', REVIEW: 'bg-amber', APPROVED: 'bg-lime', CONTACTED: 'bg-sky', REPLIED: 'bg-sky' };
 
-export function StatusBadge({ status }: { status: ProspectStatus }) {
+export function StatusBadge({ status, label }: { status: ProspectStatus; label?: string }) {
   return (
     <span className={clsx('inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border text-[10.5px] font-semibold tracking-[0.06em] whitespace-nowrap', STATUS_STYLE[status])}>
       {STATUS_DOT[status] && <span className={clsx('w-1.5 h-1.5 rounded-full', STATUS_DOT[status])} aria-hidden />}
-      {statusLabel(status)}
+      {label ?? statusLabel(status)}
     </span>
   );
 }

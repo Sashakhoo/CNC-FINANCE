@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, Role, TimestampMixin, str_enum
@@ -16,6 +17,20 @@ class User(IdMixin, TimestampMixin, Base):
     finance_role: Mapped[str] = mapped_column(String(40))
     role: Mapped[Role] = mapped_column(str_enum(Role, "role"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SalesTarget(IdMixin, TimestampMixin, Base):
+    """One rep's targets from `month` onwards: calls+emails per week, the rest per month."""
+    __tablename__ = "sales_targets"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    month: Mapped[date] = mapped_column(Date)
+    calls: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    meetings: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    proposals: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    sales: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
+
+    __table_args__ = (UniqueConstraint("user_id", "month", name="uq_sales_targets_user_id"),)
 
 
 class Activity(IdMixin, Base):
