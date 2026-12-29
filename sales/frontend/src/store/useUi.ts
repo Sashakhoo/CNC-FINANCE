@@ -15,6 +15,8 @@ interface ConfirmState { title: string; message: string; confirmLabel: string; d
 interface Ui {
   theme: 'dark' | 'light';
   setTheme: (t: 'dark' | 'light') => void;
+  lang: 'en' | 'zh';
+  setLang: (l: 'en' | 'zh') => void;
   sidebarOpen: boolean;
   setSidebar: (v: boolean) => void;
   toasts: Toast[];
@@ -32,6 +34,8 @@ export const useUi = create<Ui>()(
     (set, get) => ({
       theme: 'light',
       setTheme: (theme) => set({ theme }),
+      lang: 'en',
+      setLang: (lang) => set({ lang }),
       sidebarOpen: false,
       setSidebar: (v) => set({ sidebarOpen: v }),
       toasts: [],
@@ -45,6 +49,6 @@ export const useUi = create<Ui>()(
       ask: (c) => set({ confirm: c }),
       closeConfirm: () => set({ confirm: null }),
     }),
-    { name: 'codencode-sales-ui-v1', storage: createJSONStorage(() => safeStorage), partialize: (s) => ({ theme: s.theme }) },
+    { name: 'codencode-sales-ui-v1', storage: createJSONStorage(() => safeStorage), partialize: (s) => ({ theme: s.theme, lang: s.lang }) },
   ),
 );
