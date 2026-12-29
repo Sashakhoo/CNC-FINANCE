@@ -1,3 +1,4 @@
+import { tr, code } from '../../i18n';
 import { useState } from 'react';
 import { ExternalLink, FileSearch } from 'lucide-react';
 import { Drawer } from '../common/Overlay';
@@ -18,22 +19,22 @@ export function SafeLink({ href, children, className }: { href: string; children
 }
 
 export function SourceList({ sources }: { sources: Source[] }) {
-  if (!sources.length) return <p className="text-sm text-mute">No sources recorded.</p>;
+  if (!sources.length) return <p className="text-sm text-mute">{tr('No sources recorded.')}</p>;
   return (
     <ul className="space-y-3">
       {sources.map((s) => (
         <li key={s.id} className="p-4 rounded-2xl bg-s2 border border-line">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="label">{FIELD_LABEL[s.field] ?? s.field}</span>
+            <span className="label">{tr(FIELD_LABEL[s.field] ?? s.field)}</span>
             <ProvenanceBadge value={s.provenance} />
-            <span className="text-[11px] text-dim">{s.source_type.replace(/_/g, ' ').toLowerCase()}{s.provider ? ` · ${s.provider}` : ''}</span>
-            {s.confidence !== null && <span className="text-[11px] text-dim">· {Math.round(s.confidence * 100)}% confidence</span>}
+            <span className="text-[11px] text-dim">{code(s.source_type).toLowerCase()}{s.provider ? ` · ${s.provider}` : ''}</span>
+            {s.confidence !== null && <span className="text-[11px] text-dim">· {Math.round(s.confidence * 100)}{tr('% confidence')}</span>}
           </div>
           {s.value && <div className="text-sm mt-2 break-words">{s.value}</div>}
           {s.evidence && <blockquote className="text-xs text-mute mt-2 pl-3 border-l-2 border-line2 italic">“{s.evidence}”</blockquote>}
           <div className="flex flex-wrap items-center gap-3 mt-2 text-[11px] text-dim">
             {s.source_url && <SafeLink href={s.source_url} className="inline-flex items-center gap-1 text-lime hover:underline break-all"><ExternalLink size={11} />{s.source_url}</SafeLink>}
-            {s.retrieved_at && <span>Retrieved {fmtDateTime(s.retrieved_at)}</span>}
+            {s.retrieved_at && <span>{tr('Retrieved')}{' '}{fmtDateTime(s.retrieved_at)}</span>}
           </div>
         </li>
       ))}
@@ -45,9 +46,9 @@ export function SourcesButton({ sources, title }: { sources: Source[]; title: st
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="btn-ghost h-9" onClick={() => setOpen(true)}><FileSearch size={15} />View sources ({sources.length})</button>
-      <Drawer open={open} onClose={() => setOpen(false)} title="Sources" subtitle={title}>
-        <p className="text-xs text-mute mb-4">Where each piece of information came from, how it was obtained, and when.</p>
+      <button type="button" className="btn-ghost h-9" onClick={() => setOpen(true)}><FileSearch size={15} />{tr('View sources (')}{sources.length})</button>
+      <Drawer open={open} onClose={() => setOpen(false)} title={tr('Sources')} subtitle={title}>
+        <p className="text-xs text-mute mb-4">{tr('Where each piece of information came from, how it was obtained, and when.')}</p>
         <SourceList sources={sources} />
       </Drawer>
     </>

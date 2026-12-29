@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import { Radar } from 'lucide-react';
 import { useState } from 'react';
 import clsx from 'clsx';
@@ -47,66 +48,66 @@ export function DiscoveryForm({ initial, onSubmit, onCancel, busy, searchConfigu
   const blocked = !searchConfigured && !seedList.length;
 
   return (
-    <form className="card px-5 sm:px-8 py-2" aria-label="New prospect search"
-      onSubmit={(e) => { e.preventDefault(); onSubmit({ name: name.trim() || 'Untitled search', criteria: { ...c, seed_websites: seedList } }); }}>
-      <Section n="01" title="Search name" hint="Shown on the Jobs page and in saved searches.">
-        <input aria-label="Search name" className="input h-11 max-w-xl" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+    <form className="card px-5 sm:px-8 py-2" aria-label={tr('New prospect search')}
+      onSubmit={(e) => { e.preventDefault(); onSubmit({ name: name.trim() || tr('Untitled search'), criteria: { ...c, seed_websites: seedList } }); }}>
+      <Section n="01" title={tr('Search name')} hint={tr('Shown on the Jobs page and in saved searches.')}>
+        <input aria-label={tr('Search name')} className="input h-11 max-w-xl" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
       </Section>
 
-      <Section n="02" title="Location">
+      <Section n="02" title={tr('Location')}>
         <div className="grid sm:grid-cols-3 gap-3 max-w-2xl">
-          <Field label="Country" htmlFor="d-country">
+          <Field label={tr('Country')} htmlFor="d-country">
             <select id="d-country" className="input" value={c.country} onChange={(e) => { const country = e.target.value; setC((x) => ({ ...x, country, state: LOCATIONS.find((l) => l.country === country)!.state, city: null })); }}>
               {['Malaysia', 'Singapore'].map((x) => <option key={x}>{x}</option>)}
             </select>
           </Field>
-          <Field label="State" htmlFor="d-state">
+          <Field label={tr('State')} htmlFor="d-state">
             <select id="d-state" className="input" value={c.state ?? ''} onChange={(e) => setC((x) => ({ ...x, state: e.target.value || null, city: null }))}>
-              {c.country === 'Malaysia' && <option value="">All states</option>}
+              {c.country === 'Malaysia' && <option value="">{tr('All states')}</option>}
               {states.map((x) => <option key={x}>{x}</option>)}
             </select>
           </Field>
-          <Field label="City" htmlFor="d-city">
+          <Field label={tr('City')} htmlFor="d-city">
             <select id="d-city" className="input" value={c.city ?? ''} onChange={(e) => set('city', e.target.value || null)}>
-              <option value="">All cities</option>{cities.map((x) => <option key={x}>{x}</option>)}
+              <option value="">{tr('All cities')}</option>{cities.map((x) => <option key={x}>{x}</option>)}
             </select>
           </Field>
         </div>
       </Section>
 
-      <Section n="03" title="Industries">
-        <ToggleChips label="Industries" options={INDUSTRIES} value={c.industries} onChange={(v) => set('industries', v)} />
+      <Section n="03" title={tr('Industries')}>
+        <ToggleChips label={tr('Industries')} options={INDUSTRIES} value={c.industries} onChange={(v) => set('industries', v)} />
       </Section>
 
-      <Section n="04" title="Company size" hint="Used in the lead score. Company size is often unknown until found on the website.">
+      <Section n="04" title={tr('Company size')} hint={tr('Used in the lead score. Company size is often unknown until found on the website.')}>
         <div className="max-w-xl">
           <div className="flex items-baseline justify-between mb-3"><span className="num text-2xl">{c.size_min} — {c.size_max >= 2000 ? '2,000+' : c.size_max.toLocaleString()}</span><span className="text-xs text-mute">employees</span></div>
           <div className="relative h-6">
             <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 h-1.5 rounded-full bg-line" />
             <div className="absolute top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-lime" style={{ left: `${sizePct(c.size_min)}%`, right: `${100 - sizePct(c.size_max)}%` }} />
-            <input type="range" aria-label="Minimum employees" min={10} max={2000} step={10} value={c.size_min} onChange={(e) => set('size_min', Math.min(Number(e.target.value), c.size_max - 20))} className="dual absolute inset-0 w-full" />
-            <input type="range" aria-label="Maximum employees" min={10} max={2000} step={10} value={c.size_max} onChange={(e) => set('size_max', Math.max(Number(e.target.value), c.size_min + 20))} className="dual absolute inset-0 w-full" />
+            <input type="range" aria-label={tr('Minimum employees')} min={10} max={2000} step={10} value={c.size_min} onChange={(e) => set('size_min', Math.min(Number(e.target.value), c.size_max - 20))} className="dual absolute inset-0 w-full" />
+            <input type="range" aria-label={tr('Maximum employees')} min={10} max={2000} step={10} value={c.size_max} onChange={(e) => set('size_max', Math.max(Number(e.target.value), c.size_min + 20))} className="dual absolute inset-0 w-full" />
           </div>
         </div>
       </Section>
 
-      <Section n="05" title="Target departments" hint="Decision makers from these departments are kept; others are skipped.">
-        <ToggleChips label="Target departments" options={DEPARTMENTS} value={c.departments} onChange={(v) => set('departments', v)} />
+      <Section n="05" title={tr('Target departments')} hint={tr('Decision makers from these departments are kept; others are skipped.')}>
+        <ToggleChips label={tr('Target departments')} options={DEPARTMENTS} value={c.departments} onChange={(v) => set('departments', v)} />
       </Section>
 
-      <Section n="06" title="Target titles" hint="Optional. When set, only people whose title normalizes to one of these are kept.">
-        <ToggleChips label="Target titles" options={TITLE_NAMES} value={c.titles} onChange={(v) => set('titles', v)} />
+      <Section n="06" title={tr('Target titles')} hint={tr('Optional. When set, only people whose title normalizes to one of these are kept.')}>
+        <ToggleChips label={tr('Target titles')} options={TITLE_NAMES} value={c.titles} onChange={(v) => set('titles', v)} />
       </Section>
 
-      <Section n="07" title="Minimum lead score" hint="Prospects below this are still kept for review, just ranked lower.">
+      <Section n="07" title={tr('Minimum lead score')} hint={tr('Prospects below this are still kept for review, just ranked lower.')}>
         <div className="flex items-center gap-5 max-w-xl">
-          <input type="range" aria-label="Minimum lead score" min={0} max={100} value={c.min_lead_score} onChange={(e) => set('min_lead_score', Number(e.target.value))} className="flex-1" />
+          <input type="range" aria-label={tr('Minimum lead score')} min={0} max={100} value={c.min_lead_score} onChange={(e) => set('min_lead_score', Number(e.target.value))} className="flex-1" />
           <span className="num text-3xl w-14 text-right text-lime">{c.min_lead_score}</span>
         </div>
       </Section>
 
-      <Section n="08" title="Maximum companies" hint="Start small (20–50) to check data quality before scaling up.">
-        <div role="radiogroup" aria-label="Maximum companies" className="flex flex-wrap gap-2">
+      <Section n="08" title={tr('Maximum companies')} hint={tr('Start small (20–50) to check data quality before scaling up.')}>
+        <div role="radiogroup" aria-label={tr('Maximum companies')} className="flex flex-wrap gap-2">
           {[10, 20, 50, 100, 250, 500].map((n) => (
             <button key={n} type="button" role="radio" aria-checked={c.max_companies === n} onClick={() => set('max_companies', n)}
               className={clsx('h-10 px-5 rounded-full text-sm border num', c.max_companies === n ? 'bg-fg text-bg border-fg' : 'bg-s2 border-line text-mute hover:text-fg')}>{n}</button>
@@ -114,24 +115,22 @@ export function DiscoveryForm({ initial, onSubmit, onCancel, busy, searchConfigu
         </div>
       </Section>
 
-      <Section n="09" title="Company websites" hint={searchConfigured ? 'Optional: also process these sites directly (one per line).' : 'No search provider is configured — list company websites to process (one per line).'}>
-        <textarea aria-label="Company websites" className="input h-28 py-2 max-w-xl font-mono text-xs" value={seeds} onChange={(e) => setSeeds(e.target.value)} placeholder={'southern-precision.com.my\nhttps://example-automation.com.my'} />
-        <p className="text-xs text-dim mt-2">{seedList.length} website{seedList.length === 1 ? '' : 's'} · only public pages permitted by robots.txt are fetched.</p>
+      <Section n="09" title={tr('Company websites')} hint={searchConfigured ? tr('Optional: also process these sites directly (one per line).') : tr('No search provider is configured — list company websites to process (one per line).')}>
+        <textarea aria-label={tr('Company websites')} className="input h-28 py-2 max-w-xl font-mono text-xs" value={seeds} onChange={(e) => setSeeds(e.target.value)} placeholder={tr('southern-precision.com.my\nhttps://example-automation.com.my')} />
+        <p className="text-xs text-dim mt-2">{seedList.length} website{seedList.length === 1 ? '' : 's'}{' '}{tr('· only public pages permitted by robots.txt are fetched.')}</p>
       </Section>
 
-      <Section n="10" title="Options">
+      <Section n="10" title={tr('Options')}>
         <div className="space-y-3 max-w-xl text-sm">
-          <label className="flex items-center gap-3"><Switch checked={c.find_profiles} onChange={(v) => set('find_profiles', v)} label="Find professional profiles" />
-            Look up public professional profile links through the search provider (uses search quota)</label>
-          <label className="flex items-center gap-3"><Switch checked={c.schedule === 'weekly'} onChange={(v) => set('schedule', v ? 'weekly' : null)} label="Run weekly" />
-            Re-run this search every Monday to find new companies</label>
+          <label className="flex items-center gap-3"><Switch checked={c.find_profiles} onChange={(v) => set('find_profiles', v)} label={tr('Find professional profiles')} />{tr('Look up public professional profile links through the search provider (uses search quota)')}</label>
+          <label className="flex items-center gap-3"><Switch checked={c.schedule === 'weekly'} onChange={(v) => set('schedule', v ? 'weekly' : null)} label={tr('Run weekly')} />{tr('Re-run this search every Monday to find new companies')}</label>
         </div>
       </Section>
 
       <div className="flex flex-wrap items-center justify-end gap-2 py-6">
-        {blocked && <span className="text-xs text-amber mr-auto">Configure a search provider in Settings → Providers, or list websites above.</span>}
-        <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="btn-primary" disabled={busy || blocked || !c.departments.length}><Radar size={16} />Start discovery</button>
+        {blocked && <span className="text-xs text-amber mr-auto">{tr('Configure a search provider in Settings → Providers, or list websites above.')}</span>}
+        <button type="button" className="btn-ghost" onClick={onCancel}>{tr('Cancel')}</button>
+        <button type="submit" className="btn-primary" disabled={busy || blocked || !c.departments.length}><Radar size={16} />{tr('Start discovery')}</button>
       </div>
     </form>
   );

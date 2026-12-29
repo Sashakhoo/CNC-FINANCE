@@ -1,3 +1,4 @@
+import { tr, code } from '../../i18n';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Line, LineChart, Legend } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import type { ProspectStatus } from '../../types';
@@ -47,8 +48,8 @@ export function LeadAreaChart({ data, height = 260 }: { data: { label: string; l
         <XAxis dataKey="label" {...axis} interval="preserveStartEnd" minTickGap={18} />
         <YAxis {...axis} allowDecimals={false} />
         <Tooltip content={<ChartTooltip />} cursor={{ stroke: C.line, strokeWidth: 1 }} />
-        <Area type="monotone" dataKey="leads" name="New leads" stroke={C.lime} strokeWidth={2} fill="url(#la-fade)" dot={false} activeDot={{ r: 4, fill: C.lime, stroke: '#070807', strokeWidth: 2 }} />
-        <Area type="monotone" dataKey="high" name="High priority" stroke={C.pale} strokeWidth={1.5} strokeDasharray="4 4" fill="transparent" dot={false} />
+        <Area type="monotone" dataKey="leads" name={tr('New leads')} stroke={C.lime} strokeWidth={2} fill="url(#la-fade)" dot={false} activeDot={{ r: 4, fill: C.lime, stroke: '#070807', strokeWidth: 2 }} />
+        <Area type="monotone" dataKey="high" name={tr('High priority')} stroke={C.pale} strokeWidth={1.5} strokeDasharray="4 4" fill="transparent" dot={false} />
       </AreaChart>
     </ResponsiveContainer>
   );
@@ -70,14 +71,14 @@ export function QualityDonut({ data, height = 220 }: { data: { name: string; val
         </ResponsiveContainer>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <div className="num text-3xl">{Math.round((data[0].value / total) * 100)}%</div>
-          <div className="text-[10px] tracking-[0.14em] text-mute">HIGH QUALITY</div>
+          <div className="text-[10px] tracking-[0.14em] text-mute">{tr('HIGH QUALITY')}</div>
         </div>
       </div>
       <ul className="space-y-3 w-full sm:w-auto">
         {data.map((d, i) => (
           <li key={d.name} className="flex items-center gap-3 text-sm">
             <span className="w-2.5 h-2.5 rounded-full" style={{ background: fills[i] }} aria-hidden />
-            <span className="w-20 text-mute">{d.name[0] + d.name.slice(1).toLowerCase()}</span>
+            <span className="w-20 text-mute">{tr(d.name[0] + d.name.slice(1).toLowerCase())}</span>
             <span className="num w-10 text-right">{Math.round((d.value / total) * 100)}%</span>
             <span className="text-xs text-dim tabular-nums">{fmtNum(d.value)}</span>
           </li>
@@ -125,14 +126,14 @@ export function Funnel({ data }: { data: { stage: ProspectStatus; count: number 
   const nav = useNavigate();
   const max = data[0]?.count || 1;
   return (
-    <ol className="space-y-2" aria-label="Pipeline funnel">
+    <ol className="space-y-2" aria-label={tr('Pipeline funnel')}>
       {data.map((d, i) => {
         const conv = i > 0 && data[i - 1].count ? Math.round((d.count / data[i - 1].count) * 100) : null;
         const pct = Math.max(4, (d.count / max) * 100);
         return (
           <li key={d.stage}>
-            <button type="button" onClick={() => nav(`/prospects?status=${d.stage}`)} className="w-full grid grid-cols-[86px_1fr_52px_44px] items-center gap-3 group text-left" aria-label={`${d.stage}: ${d.count} prospects`}>
-              <span className="text-[11px] tracking-[0.08em] text-mute group-hover:text-fg">{d.stage}</span>
+            <button type="button" onClick={() => nav(`/prospects?status=${d.stage}`)} className="w-full grid grid-cols-[86px_1fr_52px_44px] items-center gap-3 group text-left" aria-label={tr('{v0}: {v1} prospects', { v0: d.stage, v1: d.count })}>
+              <span className="text-[11px] tracking-[0.08em] text-mute group-hover:text-fg">{code(d.stage)}</span>
               <span className="h-7 rounded-full bg-s2 overflow-hidden">
                 <span className={`block h-full rounded-full transition-all duration-700 ${d.stage === 'WON' ? 'bg-lime-pale' : i === data.length - 1 || d.stage === 'MEETING' ? 'hatch' : i < 2 ? 'bg-lime' : 'bg-lime-deep'}`} style={{ width: `${pct}%` }} />
               </span>

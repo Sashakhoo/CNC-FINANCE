@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import clsx from 'clsx';
 import { ArrowUpRight, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -28,7 +29,7 @@ export function MetricCard({ label, value, change, hint, to, accent }: { label: 
         <div className={clsx('flex items-center gap-1.5 text-[11.5px] whitespace-nowrap mt-auto', accent ? 'text-ink/75' : up ? 'text-lime' : 'text-danger')}>
           {up ? <TrendingUp size={13} aria-hidden /> : <TrendingDown size={13} aria-hidden />}
           <span>{up ? '+' : ''}{change.toFixed(1)}%</span>
-          <span className={clsx('truncate', accent ? 'text-ink/60' : 'text-dim')}>{hint ?? 'this month'}</span>
+          <span className={clsx('truncate', accent ? 'text-ink/60' : 'text-dim')}>{hint ?? tr('this month')}</span>
         </div>
       )}
     </div>

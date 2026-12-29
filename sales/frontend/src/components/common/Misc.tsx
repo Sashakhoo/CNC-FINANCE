@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import clsx from 'clsx';
 import { CheckCircle2, Info, AlertTriangle, XCircle, Search, Mail, UserCheck, Flag, CalendarCheck, MessageSquare, StickyNote, Activity as ActIcon, Megaphone, PenLine } from 'lucide-react';
 import { useUi } from '../../store/useUi';
@@ -26,7 +27,7 @@ const ACT_ICON: Record<string, React.ReactNode> = {
 };
 
 export function ActivityTimeline({ items }: { items: Activity[] }) {
-  if (!items.length) return <p className="text-sm text-mute py-4">No activity yet.</p>;
+  if (!items.length) return <p className="text-sm text-mute py-4">{tr('No activity yet.')}</p>;
   return (
     <ol className="relative">
       {items.map((a, i) => (
@@ -52,14 +53,14 @@ export function MatchRing({ value, size = 92 }: { value: number; size?: number }
   const r = size / 2 - 6;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${value}% match`}>
+    <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }} role="img" aria-label={tr('{v0}% match', { v0: value })}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" className="stroke-line" strokeWidth={6} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" className="stroke-lime" strokeWidth={6} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} />
       </svg>
       <div className="absolute text-center">
         <div className="num text-xl font-medium leading-none">{value}%</div>
-        <div className="text-[9px] tracking-[0.12em] text-mute mt-1">MATCH</div>
+        <div className="text-[9px] tracking-[0.12em] text-mute mt-1">{tr('MATCH')}</div>
       </div>
     </div>
   );
@@ -85,7 +86,7 @@ export function Toasts() {
             {t.tone === 'ok' ? <CheckCircle2 size={17} /> : t.tone === 'info' ? <Info size={17} /> : t.tone === 'warn' ? <AlertTriangle size={17} /> : <XCircle size={17} />}
           </span>
           <span className="text-sm flex-1">{t.text}</span>
-          <button type="button" className="w-7 h-7 rounded-full text-mute hover:text-fg hover:bg-white/5" onClick={() => drop(t.id)} aria-label="Dismiss notification">×</button>
+          <button type="button" className="w-7 h-7 rounded-full text-mute hover:text-fg hover:bg-white/5" onClick={() => drop(t.id)} aria-label={tr('Dismiss notification')}>×</button>
         </div>
       ))}
     </div>

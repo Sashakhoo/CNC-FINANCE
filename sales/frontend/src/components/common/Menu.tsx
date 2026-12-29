@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import clsx from 'clsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -61,7 +62,7 @@ export function Menu({ trigger, items, align = 'right', label }: { trigger: (p: 
       {open && createPortal(
         <div ref={menu} role="menu" aria-label={label} className="fixed z-[60] w-[230px] max-h-[70vh] overflow-y-auto rounded-2xl bg-s2 border border-line2 shadow-2xl p-1.5 animate-fadein" style={pos}>
           {sub && (
-            <button type="button" role="menuitem" className="w-full text-left px-3 py-2 text-xs text-mute hover:text-fg rounded-lg" onClick={() => setSub(null)}>← Back</button>
+            <button type="button" role="menuitem" className="w-full text-left px-3 py-2 text-xs text-mute hover:text-fg rounded-lg" onClick={() => setSub(null)}>{tr('← Back')}</button>
           )}
           {list.map((it, i) => it.divider ? <div key={i} className="h-px bg-line my-1.5" /> : (
             <button key={i} type="button" role="menuitem" disabled={it.disabled}
@@ -72,7 +73,7 @@ export function Menu({ trigger, items, align = 'right', label }: { trigger: (p: 
                 setOpen(false); setSub(null); it.onSelect?.();
               }}>
               {it.icon && <span className="text-mute w-4 inline-flex" aria-hidden>{it.icon}</span>}
-              <span className="flex-1">{it.label}</span>
+              <span className="flex-1">{tr(it.label)}</span>
               {it.submenu && <span className="text-dim" aria-hidden>›</span>}
             </button>
           ))}

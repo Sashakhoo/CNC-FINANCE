@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import clsx from 'clsx';
 import { Search } from 'lucide-react';
 
@@ -26,7 +27,7 @@ export function Select({ value, onChange, options, label, className, placeholder
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
       className={clsx('h-9 max-w-[170px] rounded-full bg-s2 border px-3 pr-8 text-xs outline-none transition-colors cursor-pointer', value ? 'border-lime/50 text-lime' : 'border-line text-mute hover:text-fg', className)}>
       <option value="">{placeholder ?? label}</option>
-      {options.map((o) => typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>)}
+      {options.map((o) => typeof o === 'string' ? <option key={o} value={o}>{tr(o)}</option> : <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
     </select>
   );
 }

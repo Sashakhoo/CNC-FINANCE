@@ -31,7 +31,7 @@ async def test_assign_targets_and_my_day(client, finance, db):
     await client.post("/api/activities", json={"activity_type": "call", "text": "Rang", "contact_id": lead["id"]})
     await client.post(f"/api/contacts/{lead['id']}/status", json={"status": "PROPOSAL"})
     day = (await client.get("/api/sales/my-day")).json()
-    assert day["actual"] == {"calls": 1, "meetings": 0, "proposals": 1, "sales": 0.0}
+    assert day["actual"] == {"calls": 1, "meetings": 0, "proposals": 1, "sales": 0.0, "commission": 0}
     assert day["target"]["meetings"] == 12 and day["open_leads"] == 1
     assert [x["id"] for x in day["overdue"]] == [lead["id"]] and day["overdue"][0]["days_overdue"] >= 2
 
@@ -55,6 +55,7 @@ async def test_won_deal_counts_for_the_owner(client, finance, db):
     assert (await client.post(f"/api/contacts/{lead['id']}/status", json={"status": "WON"})).status_code == 200
     row = next(x for x in (await client.get("/api/sales/team")).json()["reps"] if x["id"] == rep["id"])
     assert row["actual"]["sales"] == 8000 and row["open_leads"] == 0
+    assert row["actual"]["commission"] == 800  # training, 10%
 
 
 async def test_sales_rep_cannot_manage(client, finance, db):

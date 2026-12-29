@@ -5,7 +5,7 @@ import { api } from '../services/api';
 import { useCrmMutation } from '../hooks/useCrm';
 import { useUi } from '../store/useUi';
 import { useT } from '../i18n';
-import { LangSwitch } from '../components/common/LangSwitch';
+import { CommissionCalculator } from '../components/common/CommissionCalculator';
 import { PageHeader } from '../components/common/Card';
 import { Modal } from '../components/common/Overlay';
 import { Bar, EmptyState, Skeleton } from '../components/common/Misc';
@@ -101,7 +101,7 @@ export default function MyDay() {
   const nothing = !d.overdue.length && !d.today.length && !d.week.length && !d.stuck.length;
   return (
     <div className="space-y-5">
-      <PageHeader title={userId ? t('{name}’s day', { name: d.user.username }) : t('My Day')} actions={<LangSwitch />}
+      <PageHeader title={userId ? t('{name}’s day', { name: d.user.username }) : t('My Day')}
         subtitle={t('Days left this month: {days} · Open leads: {leads}', { days: d.days_left, leads: d.open_leads })} />
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <TargetCard label={t('Calls and emails this week')} actual={d.actual.calls} target={d.target.calls} />
@@ -109,6 +109,7 @@ export default function MyDay() {
         <TargetCard label={t('Proposals this month')} actual={d.actual.proposals} target={d.target.proposals} />
         <TargetCard label={t('Sales won this month')} actual={d.actual.sales} target={d.target.sales} money />
       </div>
+      <CommissionCalculator rates={d.rates} deals={d.deals} earned={d.actual.commission} />
       {nothing && <EmptyState title={t(d.open_leads ? 'Nothing to chase' : 'No leads yet')}
         body={t(d.open_leads ? 'No follow-ups due in the next 7 days. Set a follow-up date on your leads so they show up here.' : 'Leads assigned to you appear here.')} />}
       <LeadList title={t('Overdue')} leads={d.overdue} note={(l) => t('Due {date}, days late: {days}', { date: due(l), days: l.days_overdue })} onUpdate={setLead} />

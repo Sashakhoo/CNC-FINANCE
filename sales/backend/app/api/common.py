@@ -68,6 +68,6 @@ def company_out(c: Company, *, location: dict | None = None, contact_count: int 
             "domain": c.domain, "domain_confidence": c.domain_confidence, "domain_status": c.domain_status,
             "industry": c.industry, "description": c.description, "employee_estimate": c.employee_estimate,
             "employee_estimate_source": c.employee_estimate_source, "phone": c.phone, "general_email": c.general_email,
-            "deal_value": num(c.deal_value), "is_demo": c.is_demo, "location": location, "contact_count": contact_count,
+            "deal_value": num(c.deal_value), "deal_type": c.deal_type, "is_demo": c.is_demo, "location": location, "contact_count": contact_count,
             "last_crawled_at": iso(c.last_crawled_at), "last_enriched_at": iso(c.last_enriched_at),
             "created_at": iso(c.created_at), "updated_at": iso(c.updated_at)}

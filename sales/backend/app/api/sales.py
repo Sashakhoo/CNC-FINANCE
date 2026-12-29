@@ -22,6 +22,8 @@ TZ = timezone(timedelta(hours=8))
 STUCK_DAYS = 14
 CLOSED = [PipelineStatus.WON, PipelineStatus.LOST, PipelineStatus.REJECTED, PipelineStatus.DO_NOT_CONTACT]
 SELLERS = [Role.ADMIN, Role.SALES]
+# Share of the sale amount paid to the lead's owner, by type of deal.
+COMMISSION_RATES = {"TRAINING": 0.10, "CONSULTANCY": 0.20, "DEVELOPMENT": 0.20}
 
 
 def _today() -> date:
@@ -54,8 +56,8 @@ def _owned():
             .where(live_contacts(), live_companies()))
 
 
-async def _won_by_owner(db: AsyncSession, month: date, next_month: date) -> dict[int | None, float]:
-    """RM won this month per lead owner. A company counts once, for whoever owns its first won contact."""
+async def _won_by_owner(db: AsyncSession, month: date, next_month: date) -> dict[int | None, list[dict]]:
+    """Deals won this month per lead owner. A company counts once, for whoever owns its first won contact."""
     rows = (await db.execute(
         _owned().where(Contact.status == PipelineStatus.WON, Contact.status_changed_at >= _start(month),
                        Contact.status_changed_at < _start(next_month))
@@ -66,8 +68,15 @@ async def _won_by_owner(db: AsyncSession, month: date, next_month: date) -> dict
         if co.id in seen:
             continue
         seen.add(co.id)
-        out[c.owner_id] = out.get(c.owner_id, 0.0) + float(invoiced.get(co.id) or co.deal_value or 0)
+        amount = float(invoiced.get(co.id) or co.deal_value or 0)
+        out.setdefault(c.owner_id, []).append(
+            {"company": co.legal_name, "deal_type": co.deal_type, "amount": amount,
+             "commission": round(amount * COMMISSION_RATES[co.deal_type], 2)})
     return out
+
+
+def _total(deals: list[dict], key: str) -> float:
+    return round(sum(d[key] for d in deals), 2)
 
 
 async def _actuals(db: AsyncSession, user_id: int, today: date, won: dict) -> dict:
@@ -84,7 +93,8 @@ async def _actuals(db: AsyncSession, user_id: int, today: date, won: dict) -> di
                Activity.created_at >= _start(month)))).all()
     return {"calls": await count(("call", "email"), week), "meetings": await count(("meeting",), month),
             "proposals": len({cid for cid, meta in moved if (meta or {}).get("to") == "PROPOSAL"}),
-            "sales": won.get(user_id, 0.0)}
+            "sales": _total(won.get(user_id, []), "amount"),
+            "commission": _total(won.get(user_id, []), "commission")}
 
 
 def _target_out(t: SalesTarget | None) -> dict:
@@ -148,7 +158,8 @@ async def my_day(user_id: int | None = None, user: CurrentUser = Depends(require
     won = await _won_by_owner(db, month, next_month)
     return {"user": {"id": rep.id, "username": rep.finance_username}, "month": month.isoformat(),
             "days_left": (next_month - today).days, "target": _target_out(await _target(db, rep.id, month)),
-            "actual": await _actuals(db, rep.id, today, won), "open_leads": mine, **buckets}
+            "actual": await _actuals(db, rep.id, today, won), "open_leads": mine,
+            "rates": COMMISSION_RATES, "deals": won.get(rep.id, []), **buckets}
 
 
 @router.get("/team")
@@ -171,7 +182,7 @@ async def team(_: CurrentUser = Depends(require_admin), db: AsyncSession = Depen
     unassigned = await db.scalar(select(func.count()).select_from(
         _owned().where(Contact.owner_id.is_(None), Contact.status.not_in(CLOSED)).subquery()))
     return {"month": month.isoformat(), "days_left": (next_month - today).days, "reps": reps,
-            "totals": {"sales": sum(won.values()), "sales_target": sum(r["target"]["sales"] for r in reps),
+            "totals": {"sales": sum(_total(deals, "amount") for deals in won.values()), "sales_target": sum(r["target"]["sales"] for r in reps),
                        "pipeline_value": sum(pipeline.values()), "overdue": sum(r["overdue"] for r in reps),
                        "unassigned": unassigned}}
 

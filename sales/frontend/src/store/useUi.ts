@@ -17,6 +17,10 @@ interface Ui {
   setTheme: (t: 'dark' | 'light') => void;
   lang: 'en' | 'zh';
   setLang: (l: 'en' | 'zh') => void;
+  tourOpen: boolean;
+  setTour: (v: boolean) => void;
+  tourStep: number;
+  setTourStep: (v: number) => void;
   sidebarOpen: boolean;
   setSidebar: (v: boolean) => void;
   toasts: Toast[];
@@ -36,6 +40,10 @@ export const useUi = create<Ui>()(
       setTheme: (theme) => set({ theme }),
       lang: 'en',
       setLang: (lang) => set({ lang }),
+      tourOpen: false,
+      setTour: (tourOpen) => set({ tourOpen, tourStep: 0 }),
+      tourStep: 0,
+      setTourStep: (tourStep) => set({ tourStep }),
       sidebarOpen: false,
       setSidebar: (v) => set({ sidebarOpen: v }),
       toasts: [],
