@@ -117,6 +117,8 @@ Technology and Solution (`cts`, a partnership). Nothing is ever combined.
   reminds about the partnership's Borang P due date, with no figures.)
 - Tax: `cnc` is a sole proprietorship (Borang B, `borang_b.py`); `cts` is a
   partnership (Borang P and a CP30 per partner, `borang_p.py`). Each refuses the other's.
+- Management account (`accounts.py`, Financials page): one year's P&L and balance
+  sheet for either company, from the same totals as the tax drafts.
 - `cts` documents are numbered `CTS-INV-001`, `CTS-RCP-001`, ...
 
 ## Design system (preserve this — don't restyle)

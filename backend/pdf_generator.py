@@ -156,6 +156,9 @@ td, th { padding: 0; vertical-align: top; text-align: left; font-weight: normal;
 .lines.tight td { padding-top: 4pt; padding-bottom: 4pt; }
 .lines .nw { white-space: nowrap; }
 .warn { margin: 0; padding-left: 14pt; }
+.acct .lbl { margin: 11pt 0 3pt; }
+.acct .lines td { padding-top: 1.5pt; padding-bottom: 1.5pt; line-height: 13pt; }
+.acct .sign { margin-top: 48pt; }
 .foot { position: running(foot); border-top: .75pt solid #e5e5e5; padding-top: 10pt; text-align: center;
         font-size: 7.875pt; line-height: 12.6pt; color: #666; }
 """
@@ -761,6 +764,66 @@ def render_cp30_pdf(d: dict, c: dict) -> bytes:
         '<table class="sign"><tr><td><div class="small">Prepared by (precedent partner)</div></td>'
         '<td><div class="small">Date</div></td></tr></table>',
         thanks=f"{no} · Draft",
+    )
+
+
+def _accounts_table(rows: list) -> str:
+    """rows: (label, amount, css class)."""
+    return '<table class="lines tight">' + "".join(
+        f'<tr class="{cls}"><td>{_esc(label)}</td><td class="r nw">{f"({_rm(-amt)})" if amt < 0 else _rm(amt)}</td></tr>'
+        for label, amt, cls in rows) + "</table>"
+
+
+def render_management_account_pdf(d: dict) -> bytes:
+    """`d` comes from accounts.management_account(). Two pages, unaudited, to
+    be signed by the owner or a partner."""
+    no = f"MA-{d['year']}"
+    end = _fmt_date(d["end"])
+    period = f"{_fmt_date(d['start'])} to {end}"
+    meta = [("Prepared", _fmt_date(d["prepared"])), ("Status", "Unaudited" if d["finished"] else "Unaudited, year to date")]
+    owner = "Partners'" if d["is_partnership"] else "Owner's"
+
+    sales = [("Sales", d["gross_sales"], "")]
+    if d["returns"]:
+        sales.append(("Less refunds to customers", -d["returns"], ""))
+    sales.append(("Total sales (turnover)", d["sales"], "key"))
+    other = [(c, a, "") for c, a in d["other_income"]]
+    if other:
+        other.append(("Total income", d["total_income"], "total"))
+    costs = [(c, a, "") for c, a in d["expenses"]] + [("Total expenses", d["total_expenses"], "total")]
+    result = [("Net profit" if d["profit"] >= 0 else "Net loss", d["profit"], "key")]
+
+    assets = [("Equipment and other assets (net book value)", d["fixed_assets"], ""), ("Trade debtors", d["debtors"], ""),
+              ("Cash and bank", d["cash"], ""), ("Total assets", d["total_assets"], "key")]
+    owed = [("Trade creditors", d["creditors"], ""), ("Loans", d["loans"], ""),
+            ("Total liabilities", d["total_liabilities"], "total")]
+    equity = [("Brought forward from earlier years", d["opening"], ""), ("Capital introduced", d["capital_in"], ""),
+              (result[0][0] + " for the period", d["profit"], ""), ("Less drawings", -d["drawings"], ""),
+              ("Debtors, creditors and assets not in profit (balancing figure)", d["adjustment"], "")]
+    equity = [r for r in equity if r[1]] + [(f"Total {owner.lower()} equity", d["equity"], "total"),
+              ("Total liabilities and equity", d["total_liabilities"] + d["equity"], "key")]
+    return _sheet(
+        f"Management Account {d['year']}", '<div class="acct">',
+        _sheet_head("Management Account", "Profit and Loss", meta),
+        _sheet_columns("BUSINESS", d["name"], [d["business_type"], d["nature"]],
+                       "PERIOD", f'<div class="name">{period}</div>'),
+        _sec("SALES"), _accounts_table(sales),
+        (_sec("OTHER INCOME") + _accounts_table(other)) if other else "",
+        _sec("EXPENSES"), _accounts_table(costs),
+        _sec("RESULT"), _accounts_table(result),
+        '</div><div class="acct" style="page-break-before: always">',
+        _sheet_head("Management Account", "Balance Sheet", meta),
+        _sheet_columns("BUSINESS", d["name"], [], "AS AT", f'<div class="name">{end}</div>'),
+        _sec("ASSETS"), _accounts_table(assets),
+        _sec("LIABILITIES"), _accounts_table(owed),
+        _sec(f"{owner.upper()} EQUITY"), _accounts_table(equity),
+        f"""<div class="small box">Prepared by the business from its own records and not audited. Sales and expenses are
+            counted when money is received or paid. Loans are not counted as sales. Debtors, creditors and asset values
+            are those recorded on {_fmt_date(d["prepared"])}.</div>""",
+        f"""<table class="sign"><tr><td><div class="small">{"Partner" if d["is_partnership"] else "Owner"}: name, signature
+            and stamp</div></td><td><div class="small">Date</div></td></tr></table>""",
+        "</div>",
+        thanks=f"{no} · Unaudited",
     )
 
 

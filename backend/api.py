@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 import storage
 import pdf_generator
+import accounts
 import auth
 import companies
 import lms_sync
@@ -1072,6 +1073,16 @@ def form_b_worksheet(year: int, epf: float = 0, socso: float = 0, lifestyle: flo
     ws = tax.form_b_worksheet(year, epf=epf, socso=socso, lifestyle=lifestyle,
                               other_reliefs=other, zakat_paid=zakat)
     return _pdf_response(pdf_generator.render_form_b_worksheet_pdf(ws), f"Form-B-Worksheet-YA{year}.pdf")
+
+
+# --- management account (one year's P&L and balance sheet) -----------------
+
+@router.get("/accounts/{year}/pdf", dependencies=[Depends(auth.require_cap("transactions"))])
+def management_account_pdf(year: int):
+    d = accounts.management_account(year) if 2000 <= year <= 2100 else None
+    if not d:
+        raise HTTPException(404, f"No transactions recorded in {year}")
+    return _pdf_response(pdf_generator.render_management_account_pdf(d), f"Management-Account-{year}.pdf")
 
 
 # --- tax (Borang B draft) -------------------------------------------------
