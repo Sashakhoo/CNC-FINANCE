@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useState } from 'react';
 import { useUi } from './store/useUi';
@@ -23,6 +24,7 @@ import Jobs from './pages/Jobs';
 import Providers from './pages/Providers';
 import MyDay from './pages/MyDay';
 import Team from './pages/Team';
+import Content from './pages/Content';
 import { Opportunities, Signals } from './pages/Intelligence';
 
 function Splash({ text, action }: { text: string; action?: React.ReactNode }) {
@@ -36,6 +38,8 @@ function Splash({ text, action }: { text: string; action?: React.ReactNode }) {
 
 export default function App() {
   const theme = useUi((s) => s.theme);
+  const lang = useUi((s) => s.lang);
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   const me = useMe();
   const logout = useLogout();
   const [placeholder, setPlaceholder] = useState<string | null>(null);
@@ -44,21 +48,27 @@ export default function App() {
 
   if (!isCrmMode) {
     const app = APPS.find((a) => a.id === placeholder);
-    return (<div key={theme}>{app ? <AppPlaceholder app={app} onBack={() => setPlaceholder(null)} /> : <Launcher onPlaceholder={setPlaceholder} />}<Toasts /></div>);
+    return (<div key={theme + lang}>{app ? <AppPlaceholder app={app} onBack={() => setPlaceholder(null)} /> : <Launcher onPlaceholder={setPlaceholder} />}<Toasts /></div>);
   }
   if (me.isPending) return <Splash text="Loading…" />;
   if (me.isError) {
     const forbidden = me.error.status === 403;
     return <Splash text={forbidden ? me.error.message : `Couldn't reach the server: ${me.error.message}`}
       action={forbidden
-        ? <button type="button" className="btn-ghost" onClick={() => logout.mutate()}>Sign out</button>
-        : <button type="button" className="btn-primary" onClick={() => me.refetch()}>Try again</button>} />;
+        ? <button type="button" className="btn-ghost" onClick={() => logout.mutate()}>{tr('Sign out')}</button>
+        : <button type="button" className="btn-primary" onClick={() => me.refetch()}>{tr('Try again')}</button>} />;
   }
-  if (!me.data) return (<div key={theme}><Login /><Toasts /></div>);
+  if (!me.data) return (<div key={theme + lang}><Login /><Toasts /></div>);
 
   return (
-    <BrowserRouter key={theme} basename={window.location.pathname.startsWith('/sales') ? '/sales' : '/'}>
+    <BrowserRouter key={theme + lang} basename={window.location.pathname.startsWith('/sales') ? '/sales' : '/'}>
       <Routes>
+        {me.data.role === 'MARKETING' ? (
+          <Route element={<AppLayout />}>
+            <Route path="content" element={<Content />} />
+            <Route path="*" element={<Navigate to="/content" replace />} />
+          </Route>
+        ) : (
         <Route element={<AppLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="my-day" element={<MyDay />} />
@@ -78,8 +88,10 @@ export default function App() {
           <Route path="providers" element={<Providers />} />
           <Route path="signals" element={<Signals />} />
           <Route path="opportunities" element={<Opportunities />} />
+          <Route path="content" element={me.data.role === 'ADMIN' ? <Content /> : <Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
+        )}
       </Routes>
     </BrowserRouter>
   );

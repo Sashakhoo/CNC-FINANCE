@@ -52,13 +52,15 @@ ROLE_CAPS = {
     "director": {"*"},
     "admin": {"finance", "invoices", "documents", "stamp", "crm", "teachers"},
     "viewer": {"stamp_view"},
+    # Signs in to the Sales CRM only, where they see just the Content screens.
+    "marketing": {"crm"},
 }
 ALL_CAPS = ["finance", "ledger", "transactions", "contacts", "invoices", "assets", "notes", "documents",
             "users", "payroll", "teachers", "stamp", "stamp_admin", "stamp_view", "crm"]
 
 # e.g. ".codencode.my" so one sign-in covers main. and sales.; unset = host-only.
 COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN", "").strip() or None
-ASSIGNABLE_ROLES = ["admin", "director", "viewer"]
+ASSIGNABLE_ROLES = ["admin", "director", "viewer", "marketing"]
 
 _SCRYPT = dict(n=2 ** 14, r=8, p=1, dklen=32)
 _DUMMY = ("00" * 16, "ff" * 32)  # burns ~equal CPU for unknown usernames
@@ -228,6 +230,9 @@ def require_auth(request: Request) -> dict:
     user = session_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
+    # Marketing has no Finance access at all: only who-am-I and changing their own password.
+    if user["role"] == "marketing" and request.url.path not in ("/api/me", "/api/account/password"):
+        raise HTTPException(status_code=403, detail="Your account can only use the Sales CRM")
     if storage.current_company() not in user["companies"]:
         raise HTTPException(status_code=403, detail="Your account can't open this company")
     return user

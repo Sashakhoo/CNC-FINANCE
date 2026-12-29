@@ -25,6 +25,7 @@ class Company(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     phone: Mapped[str | None] = mapped_column(String(60))
     general_email: Mapped[str | None] = mapped_column(String(320))
     deal_value: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    deal_type: Mapped[str] = mapped_column(String(20), default="TRAINING", server_default="TRAINING")
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", index=True)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     last_crawled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

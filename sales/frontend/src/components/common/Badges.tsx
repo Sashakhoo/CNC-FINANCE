@@ -1,3 +1,4 @@
+import { tr, code } from '../../i18n';
 import clsx from 'clsx';
 import type { EmailStatus, Priority, Provenance, ProspectStatus } from '../../types';
 import { statusLabel } from '../../types';
@@ -37,7 +38,7 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
           <span key={b} className={clsx('w-[3px] rounded-sm', b <= bars ? 'bg-current' : 'bg-line2')} style={{ height: `${b * 4}px` }} />
         ))}
       </span>
-      {priority}
+      {code(priority)}
     </span>
   );
 }
@@ -62,7 +63,7 @@ export function ScoreBadge({ score, size = 'md', label = 'Lead score' }: { score
 
 /** Score or an explicit "not calculated" — never a placeholder number. */
 export function MaybeScore({ value, suffix = '', title }: { value: number | null | undefined; suffix?: string; title: string }) {
-  if (value === null || value === undefined) return <span className="text-xs text-dim" title={`${title}: not calculated yet`}>—</span>;
+  if (value === null || value === undefined) return <span className="text-xs text-dim" title={tr('{v0}: not calculated yet', { v0: title })}>—</span>;
   const tone = value >= 80 ? 'text-lime' : value >= 60 ? 'text-amber' : 'text-mute';
   return <span className={clsx('num text-sm', tone)} title={title}>{value}{suffix}</span>;
 }
@@ -81,7 +82,7 @@ export function EmailBadge({ status }: { status: EmailStatus }) {
   return (
     <span className={clsx('inline-flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.06em]', s.cls)}>
       <span className="w-4 h-4 rounded-full border border-current/40 inline-flex items-center justify-center text-[10px] leading-none" aria-hidden>{s.icon}</span>
-      {status}
+      {code(status)}
     </span>
   );
 }
@@ -92,7 +93,7 @@ const PROV_STYLE: Record<Provenance, string> = {
 };
 
 export function ProvenanceBadge({ value }: { value: Provenance }) {
-  return <span className={clsx('inline-flex items-center h-5 px-2 rounded-full border text-[9.5px] font-semibold tracking-[0.08em] whitespace-nowrap', PROV_STYLE[value])}>{value.replace('_', ' ')}</span>;
+  return <span className={clsx('inline-flex items-center h-5 px-2 rounded-full border text-[9.5px] font-semibold tracking-[0.08em] whitespace-nowrap', PROV_STYLE[value])}>{code(value)}</span>;
 }
 
 export function Chip({ children, onRemove, active }: { children: React.ReactNode; onRemove?: () => void; active?: boolean }) {
@@ -100,7 +101,7 @@ export function Chip({ children, onRemove, active }: { children: React.ReactNode
     <span className={clsx('inline-flex items-center gap-1.5 h-7 pl-3 rounded-full text-xs border', onRemove ? 'pr-1.5' : 'pr-3', active ? 'bg-lime-soft border-lime/40 text-lime' : 'bg-s2 border-line text-fg')}>
       {children}
       {onRemove && (
-        <button type="button" onClick={onRemove} className="w-5 h-5 rounded-full hover:bg-white/10 inline-flex items-center justify-center" aria-label="Remove filter">×</button>
+        <button type="button" onClick={onRemove} className="w-5 h-5 rounded-full hover:bg-white/10 inline-flex items-center justify-center" aria-label={tr('Remove filter')}>×</button>
       )}
     </span>
   );

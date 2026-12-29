@@ -1,10 +1,11 @@
+import { code } from '../i18n';
 // Shapes returned by the Lead Intelligence API.
 
 export type ProspectStatus =
   | 'NEW' | 'REVIEW' | 'APPROVED' | 'REJECTED' | 'CONTACTED' | 'REPLIED'
   | 'MEETING' | 'PROPOSAL' | 'WON' | 'LOST' | 'DO_NOT_CONTACT';
 export const STATUSES: ProspectStatus[] = ['NEW', 'REVIEW', 'APPROVED', 'REJECTED', 'CONTACTED', 'REPLIED', 'MEETING', 'PROPOSAL', 'WON', 'LOST', 'DO_NOT_CONTACT'];
-export const statusLabel = (s: string) => s.replace(/_/g, ' ');
+export const statusLabel = (s: string) => code(s);
 
 export type Priority = 'HIGH' | 'MEDIUM' | 'LOW';
 export type EmailStatus = 'VERIFIED' | 'LIKELY' | 'UNKNOWN' | 'INVALID' | 'RISKY' | 'UNVERIFIED';
@@ -23,7 +24,7 @@ export interface CompanySummary {
   id: number; legal_name: string; display_name: string; website: string | null; domain: string | null;
   domain_confidence: number | null; domain_status: string; industry: string | null; description: string | null;
   employee_estimate: number | null; employee_estimate_source: string | null; phone: string | null; general_email: string | null;
-  deal_value: number | null; is_demo: boolean; location: Location | null; contact_count: number | null;
+  deal_value: number | null; deal_type: 'TRAINING' | 'CONSULTANCY' | 'DEVELOPMENT'; is_demo: boolean; location: Location | null; contact_count: number | null;
   last_crawled_at: string | null; last_enriched_at: string | null; created_at: string; updated_at: string;
 }
 

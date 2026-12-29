@@ -128,6 +128,7 @@ class Role(str, enum.Enum):
     ADMIN = "ADMIN"
     SALES = "SALES"
     VIEWER = "VIEWER"
+    MARKETING = "MARKETING"
 
 
 class Priority(str, enum.Enum):

@@ -16,7 +16,7 @@ from app.core.db import get_session
 from app.models import User
 from app.models.base import Role
 
-FINANCE_ROLE_DEFAULTS = {"director": Role.ADMIN, "admin": Role.SALES}
+FINANCE_ROLE_DEFAULTS = {"director": Role.ADMIN, "admin": Role.SALES, "marketing": Role.MARKETING}
 _cache: dict[str, tuple[float, dict | None]] = {}
 _client: httpx.AsyncClient | None = None
 
@@ -88,9 +88,15 @@ async def get_current_user(request: Request, db: AsyncSession = Depends(get_sess
         db.add(user)
         await db.commit()
     elif user.finance_role != me["role"]:
+        # Moving an account into or out of marketing changes what it may see, so the CRM role follows.
+        if "marketing" in (me["role"], user.finance_role):
+            user.role = FINANCE_ROLE_DEFAULTS.get(me["role"], Role.VIEWER)
         user.finance_role = me["role"]
         await db.commit()
     request.state.user_id = user.id
+    # Marketing sees only its own content screens: everything else in the CRM is closed to that role.
+    if user.role == Role.MARKETING and not request.url.path.startswith(("/api/content/", "/api/auth/")):
+        raise HTTPException(403, "Your account only has access to Content")
     return CurrentUser(id=user.id, username=user.finance_username, role=user.role, finance_role=user.finance_role)
 
 

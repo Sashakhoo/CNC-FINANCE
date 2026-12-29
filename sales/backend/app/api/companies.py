@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -35,6 +36,7 @@ class CompanyIn(BaseModel):
     phone: str | None = Field(default=None, max_length=60)
     general_email: EmailStr | None = None
     deal_value: Decimal | None = Field(default=None, ge=0, le=100_000_000)
+    deal_type: Literal["TRAINING", "CONSULTANCY", "DEVELOPMENT"] | None = None
     address: str | None = Field(default=None, max_length=1000)
     city: str | None = Field(default=None, max_length=120)
     state: str | None = Field(default=None, max_length=120)
@@ -57,7 +59,7 @@ class CompanyPatch(CompanyIn):
 
 
 COMPANY_FIELDS = ("legal_name", "display_name", "website", "industry", "description", "employee_estimate", "phone",
-                  "general_email", "deal_value")
+                  "general_email", "deal_value", "deal_type")
 LOCATION_FIELDS = ("address", "city", "state", "country")
 
 
@@ -134,12 +136,12 @@ async def create_company(body: CompanyIn, request: Request, user: CurrentUser = 
                 description=body.description, employee_estimate=body.employee_estimate,
                 employee_estimate_source="User entered" if body.employee_estimate else None, phone=body.phone,
                 general_email=str(body.general_email).lower() if body.general_email else None,
-                deal_value=body.deal_value, is_demo=get_settings().demo_mode, created_by_id=user.id)
+                deal_value=body.deal_value, deal_type=body.deal_type or "TRAINING", is_demo=get_settings().demo_mode, created_by_id=user.id)
     db.add(c)
     await db.flush()
     for f in COMPANY_FIELDS + LOCATION_FIELDS:
         v = getattr(body, f)
-        if v is not None and f not in ("display_name", "deal_value"):
+        if v is not None and f not in ("display_name", "deal_value", "deal_type"):
             db.add(user_source(c.id, field=f, value=v, source_url=body.source_url))
     if any(getattr(body, f) for f in LOCATION_FIELDS):
         db.add(CompanyLocation(company_id=c.id, address=body.address, city=body.city, state=body.state,
@@ -226,6 +228,8 @@ async def update_company(company_id: int, body: CompanyPatch, request: Request,
     c = await _get(db, company_id)
     data = body.model_dump(exclude_unset=True)
     source_url = data.pop("source_url", None)
+    if data.get("deal_type") is None:
+        data.pop("deal_type", None)
     changed: dict[str, list] = {}
     if "website" in data:
         domain = domain_from_url(data["website"])
@@ -244,7 +248,7 @@ async def update_company(company_id: int, body: CompanyPatch, request: Request,
             if old != v:
                 changed[f] = [num(old) if isinstance(old, Decimal) else old, num(v) if isinstance(v, Decimal) else v]
                 setattr(c, f, v)
-                if f not in ("display_name", "deal_value"):
+                if f not in ("display_name", "deal_value", "deal_type"):
                     db.add(user_source(c.id, field=f, value=v, source_url=source_url))
     if "legal_name" in changed:
         c.normalized_name = normalize_company_name(c.legal_name)

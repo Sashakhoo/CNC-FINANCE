@@ -10,7 +10,6 @@ import { SearchInput } from '../components/common/Form';
 import { Skeleton } from '../components/common/Misc';
 import { fmtNum, fmtRM } from '../utils/format';
 import { useT } from '../i18n';
-import { LangSwitch } from '../components/common/LangSwitch';
 import { statusLabel, type Paged } from '../types';
 import type { AssignableLead, TeamData, TeamRep } from '../types/sales';
 
@@ -111,7 +110,6 @@ export default function Team() {
     <div className="space-y-5">
       <PageHeader title={t('Team')} subtitle={t('Days left this month: {days}. Calls are counted for this week.', { days: days_left })}
         actions={<>
-          <LangSwitch />
           <button type="button" className="btn-ghost" disabled={!reps.length} onClick={() => setOpen('targets')}>{t('Set targets')}</button>
           <button type="button" className="btn-primary" disabled={!reps.length} onClick={() => setOpen('assign')}>{t('Assign leads')}</button>
         </>} />
@@ -123,13 +121,13 @@ export default function Team() {
       </div>
       <div className="card card-pad overflow-x-auto">
         <table className="tbl w-full border-separate border-spacing-0">
-          <thead><tr>{['Person', 'Calls, week', 'Meetings', 'Proposals', 'Sales won', 'Open leads', 'On schedule', 'Overdue'].map((h) => <th key={h}>{t(h)}</th>)}</tr></thead>
+          <thead><tr>{['Person', 'Calls, week', 'Meetings', 'Proposals', 'Sales won', 'Commission', 'Open leads', 'On schedule', 'Overdue'].map((h) => <th key={h}>{t(h)}</th>)}</tr></thead>
           <tbody>{reps.map((r) => (
             <tr key={r.id}>
               <td><Link to={`/my-day?user=${r.id}`} className="font-medium hover:text-lime">{r.username}</Link></td>
               <td className="num">{of(r.actual.calls, r.target.calls)}</td><td className="num">{of(r.actual.meetings, r.target.meetings)}</td>
               <td className="num">{of(r.actual.proposals, r.target.proposals)}</td><td className="num">{of(r.actual.sales, r.target.sales, fmtRM)}</td>
-              <td className="num">{r.open_leads}</td><td className="num">{r.on_schedule === null ? '—' : `${r.on_schedule}%`}</td>
+              <td className="num">{fmtRM(r.actual.commission)}</td><td className="num">{r.open_leads}</td><td className="num">{r.on_schedule === null ? '—' : `${r.on_schedule}%`}</td>
               <td className={r.overdue ? 'num text-danger' : 'num'}>{r.overdue}</td>
             </tr>))}</tbody>
         </table>

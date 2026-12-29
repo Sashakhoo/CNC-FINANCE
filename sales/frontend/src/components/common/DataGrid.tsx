@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown } from 'lucide-react';
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef, type RowSelectionState } from '@tanstack/react-table';
@@ -32,11 +33,11 @@ export function DataGrid<T>({ data, columns, getId, total, page, pageSize, onPag
   const allColumns: ColumnDef<T, unknown>[] = selectable ? [{
     id: '_select',
     header: ({ table }) => (
-      <input type="checkbox" aria-label="Select all rows on this page" checked={table.getIsAllRowsSelected()}
+      <input type="checkbox" aria-label={tr('Select all rows on this page')} checked={table.getIsAllRowsSelected()}
         ref={(el) => { if (el) el.indeterminate = table.getIsSomeRowsSelected(); }} onChange={table.getToggleAllRowsSelectedHandler()} />
     ),
     cell: ({ row }) => (
-      <input type="checkbox" aria-label="Select row" checked={row.getIsSelected()} onClick={(e) => e.stopPropagation()} onChange={row.getToggleSelectedHandler()} />
+      <input type="checkbox" aria-label={tr('Select row')} checked={row.getIsSelected()} onClick={(e) => e.stopPropagation()} onChange={row.getToggleSelectedHandler()} />
     ),
   }, ...columns] : columns;
 
@@ -92,16 +93,16 @@ export function DataGrid<T>({ data, columns, getId, total, page, pageSize, onPag
         {!loading && !data.length && empty}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-line text-xs text-mute">
-        <span>{total.toLocaleString()} {total === 1 ? 'record' : 'records'}{selectable && Object.keys(selection).length ? ` · ${Object.keys(selection).length} selected` : ''}</span>
+        <span>{total.toLocaleString()} {tr(total === 1 ? 'record' : 'records')}{selectable && Object.keys(selection).length ? tr(' · {v0} selected', { v0: Object.keys(selection).length }) : ''}</span>
         <div className="flex items-center gap-2">
           {onPageSize && (
-            <select aria-label="Rows per page" className="h-8 rounded-full bg-s2 border border-line px-2 text-xs" value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))}>
-              {[25, 50, 100].map((n) => <option key={n} value={n}>{n} / page</option>)}
+            <select aria-label={tr('Rows per page')} className="h-8 rounded-full bg-s2 border border-line px-2 text-xs" value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))}>
+              {[25, 50, 100].map((n) => <option key={n} value={n}>{n}{' '}{tr('/ page')}</option>)}
             </select>
           )}
-          <button type="button" className="icon-btn-sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page"><ChevronLeft size={14} /></button>
+          <button type="button" className="icon-btn-sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={tr('Previous page')}><ChevronLeft size={14} /></button>
           <span className="num">{page} / {pages}</span>
-          <button type="button" className="icon-btn-sm" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page"><ChevronRight size={14} /></button>
+          <button type="button" className="icon-btn-sm" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={tr('Next page')}><ChevronRight size={14} /></button>
         </div>
       </div>
     </div>

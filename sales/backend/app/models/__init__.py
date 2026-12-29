@@ -1,5 +1,6 @@
 from app.models.base import Base
 from app.models.company import Company, CompanyLocation, CompanySignal, CompanySource, FinanceInvoice
+from app.models.content import ContentFile, ContentMonth, ContentPlan, ContentReport, ContentVideo
 from app.models.contact import Contact, ContactEmail, ContactProfile, ContactSource
 from app.models.intelligence import ContactConfidenceScore, LeadScore, TrainingOpportunity, TrainingProgram
 from app.models.jobs import CrawlJob, CrawlPage, EnrichmentJob, Job, ProspectSearch
@@ -12,5 +13,6 @@ __all__ = [
     "ContactEmail", "ContactProfile", "ContactSource", "ContactConfidenceScore", "LeadScore", "TrainingOpportunity",
     "TrainingProgram", "CrawlJob", "CrawlPage", "EnrichmentJob", "Job", "ProspectSearch", "Campaign",
     "CampaignContact", "OutreachDraft", "Activity", "AuditLog", "DuplicateCandidate", "Note", "Notification",
+    "ContentFile", "ContentMonth", "ContentPlan", "ContentReport", "ContentVideo",
     "ProviderCache", "ProviderUsage", "SalesTarget", "Setting", "Suppression", "User",
 ]

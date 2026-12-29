@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -41,7 +42,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
             <h2 className="font-display text-xl font-medium tracking-tight">{title}</h2>
             {subtitle && <div className="text-sm text-mute mt-1">{subtitle}</div>}
           </div>
-          <button type="button" data-close className="icon-btn-sm" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <button type="button" data-close className="icon-btn-sm" onClick={onClose} aria-label={tr('Close')}><X size={16} /></button>
         </div>
         <div className="px-5 sm:px-6 pb-5 overflow-y-auto">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 px-5 sm:px-6 py-4 border-t border-line">{footer}</div>}
@@ -67,7 +68,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
             <h2 className="font-display text-xl font-medium tracking-tight">{title}</h2>
             {subtitle && <div className="text-sm text-mute mt-1">{subtitle}</div>}
           </div>
-          <button type="button" data-close className="icon-btn-sm" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <button type="button" data-close className="icon-btn-sm" onClick={onClose} aria-label={tr('Close')}><X size={16} /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-6">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 px-6 py-4 border-t border-line">{footer}</div>}
@@ -83,7 +84,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', 
   return (
     <Modal open={open} onClose={onClose} title={title} size="sm"
       footer={<>
-        <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn-ghost" onClick={onClose}>{tr('Cancel')}</button>
         <button type="button" data-autofocus className={danger ? 'btn-danger' : 'btn-primary'} onClick={() => { onConfirm(); onClose(); }}>{confirmLabel}</button>
       </>}>
       <p className="text-sm text-mute leading-relaxed">{message}</p>
