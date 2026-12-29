@@ -62,7 +62,7 @@
     body *{visibility:hidden;}
     body{display:block;}
     .print-all-fin, .print-all-fin *{visibility:visible;}
-    .side, .topbar, .page-head, .subtabs, #view-financials > div:first-child{display:none !important;}
+    .side, .topbar, .page-head, .subtabs, #ma-card, #view-financials > div:first-child{display:none !important;}
     .content{padding:0;}
     .print-all-fin .subview{display:block !important; margin-bottom:26px; break-inside:avoid;}
     .card{box-shadow:none;}
@@ -363,6 +363,12 @@
           <div class="subtab" data-fin-tab="cf" onclick="switchFinTab('cf')">Cash Flow</div>
         </div>
         <button class="pill-btn dark" onclick="exportAllFinancials()">Export All (PDF)</button>
+      </div>
+      <div class="card" id="ma-card" style="margin-bottom:16px;">
+        <div class="panel-head"><span class="panel-title">Management Account</span>
+          <span style="display:flex; gap:8px; align-items:center;"><span class="field" style="margin:0;"><select id="ma-year" aria-label="Year"></select></span>
+          <button class="pill-btn dark" onclick="openManagementAccount()">Open PDF</button></span></div>
+        <div class="top-note">One year's Profit &amp; Loss and Balance Sheet, ready to sign, for banks and agencies. The tabs on this page cover all years.<span id="ma-wages"> If job pay goes into this account, mark it as wages in the Borang B draft first, so it isn't counted as business income.</span></div>
       </div>
 
       <div id="financials-print-area">
@@ -938,6 +944,18 @@ function exportAllFinancials(){
   area.classList.add('print-all-fin');
   window.print();
   setTimeout(()=>area.classList.remove('print-all-fin'), 500);
+}
+
+// One year's P&L and balance sheet, from backend/accounts.py.
+function openManagementAccount(){ window.open('/api/accounts/' + document.getElementById('ma-year').value + '/pdf', '_blank'); }
+function renderManagementYears(){
+  const sel = document.getElementById('ma-year'), thisYear = String(new Date().getFullYear());
+  const years = [...new Set(transactions.map(x => String(x.date).slice(0,4)))].sort().reverse();
+  const chosen = years.includes(sel.value) ? sel.value : (years.find(y => y < thisYear) || years[0]);
+  sel.innerHTML = years.map(y => `<option value="${y}">${y}${y >= thisYear ? ' (so far)' : ''}</option>`).join('');
+  if(chosen) sel.value = chosen;
+  document.getElementById('ma-card').hidden = !years.length;
+  document.getElementById('ma-wages').hidden = !!COMPANY && COMPANY.is_partnership;
 }
 
 function switchView(name){
@@ -2265,6 +2283,7 @@ function render(){
   document.getElementById('cf-change').textContent = fmt(t.totalIn - t.totalOut);
   document.getElementById('cf-close').textContent = fmt(t.cashBalance);
 
+  renderManagementYears();
   renderTax();
   renderMonthlyViews(t, nets);
   renderTrialBalance(t);
