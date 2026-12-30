@@ -25,7 +25,9 @@ require_content = require_role(Role.ADMIN, Role.MARKETING)
 
 MAX_FILE = 8 * 1024 * 1024
 FILE_TYPES = {".pdf", ".doc", ".docx", ".ppt", ".pptx", ".txt", ".png", ".jpg", ".jpeg"}
-Kind = Literal["script", "storyboard"]
+Kind = Literal["script", "storyboard", "thumbnail"]
+IMAGE_TYPES = {".png", ".jpg", ".jpeg"}
+MIN_SCENES = 3  # a filled-in storyboard counts once it has this many scenes
 VideoType = Literal["NORMAL", "AI_STANDARD", "AI_PREMIUM"]
 
 VIDEO_KEYS = ("normal", "ai_standard", "ai_premium")
@@ -34,7 +36,6 @@ DEFAULT_PLAN = {
                 "reports": 4, "first_pass": 90, "on_time": 95},
     "per_video": 70,
     "full_bonus": 200,
-    "base_pay": 1700,
 }
 WEIGHTS = {"normal": 20, "ai": 25, "first_pass": 15, "on_time": 5, "ideas": 10, "reports": 5, "scripts": 10,
            "storyboards": 10}
@@ -80,7 +81,7 @@ def pay_for(stats: dict, plan: dict) -> dict:
     video_pay = done * plan["per_video"]
     bonus = plan["full_bonus"] if needed and done >= needed else 0
     return {"videos_done": done, "videos_target": needed, "video_pay": video_pay, "bonus": bonus,
-            "total_pay": plan["base_pay"] + video_pay + bonus}
+            "total_pay": video_pay + bonus}
 
 
 async def _creator(db: AsyncSession, user: CurrentUser, user_id: int | None) -> User:
@@ -142,15 +143,15 @@ async def _result(db: AsyncSession, owner_id: int, month: date) -> dict:
     plan = await _plan(db, owner_id)
     stats = await _stats(db, owner_id, month)
     return {"stats": stats, "targets": plan["targets"], "score": score(stats, plan["targets"]),
-            "per_video": plan["per_video"], "full_bonus": plan["full_bonus"], "base_pay": plan["base_pay"],
+            "per_video": plan["per_video"], "full_bonus": plan["full_bonus"],
             **pay_for(stats, plan)}
 
 
 def _video_out(v: ContentVideo, files: dict) -> dict:
     out = {c: getattr(v, c) for c in (
         "id", "title", "video_type", "status", "due_date", "footage_url", "note", "script_url", "storyboard_url",
-        "video_url", "submitted_on", "approved_on", "sent_back", "feedback")}
-    out["files"] = {kind: files.get((v.id, kind)) for kind in ("script", "storyboard")}
+        "video_url", "submitted_on", "approved_on", "sent_back", "feedback", "pack")}
+    out["files"] = {kind: files.get((v.id, kind)) for kind in ("script", "storyboard", "thumbnail")}
     return out
 
 
@@ -215,6 +216,27 @@ async def add_video(body: VideoIn, request: Request, user: CurrentUser = Depends
     return {"id": v.id}
 
 
+class Scene(BaseModel):
+    visual: str = Field(default="", max_length=500)  # what is on screen
+    voice: str = Field(default="", max_length=1000)  # voiceover or on-screen text
+    seconds: int | None = Field(default=None, ge=0, le=3600)
+
+
+class Pack(BaseModel):
+    """The standard template every video is filled in with."""
+    hook: str = Field(default="", max_length=500)
+    points: str = Field(default="", max_length=5000)
+    cta: str = Field(default="", max_length=500)
+    scenes: list[Scene] = Field(default_factory=list, max_length=60)
+    caption: str = Field(default="", max_length=3000)
+
+
+def _filled(pack: dict, kind: str) -> bool:
+    if kind == "script":
+        return all(pack.get(k, "").strip() for k in ("hook", "points", "cta"))
+    return sum(bool(s["visual"].strip()) for s in pack.get("scenes", [])) >= MIN_SCENES
+
+
 class VideoPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     video_type: VideoType | None = None
@@ -224,6 +246,7 @@ class VideoPatch(BaseModel):
     script_url: str | None = Field(default=None, max_length=1000)
     storyboard_url: str | None = Field(default=None, max_length=1000)
     video_url: str | None = Field(default=None, max_length=1000)
+    pack: Pack | None = None
 
     _links = field_validator("footage_url", "script_url", "storyboard_url", "video_url")(_link)
 
@@ -243,7 +266,8 @@ async def edit_video(video_id: int, body: VideoPatch, user: CurrentUser = Depend
             continue
         setattr(v, key, value)
     for kind in ("script", "storyboard"):
-        if data.get(f"{kind}_url") and not getattr(v, f"{kind}_ready_on"):
+        added = data.get(f"{kind}_url") or (data.get("pack") and _filled(data["pack"], kind))
+        if added and not getattr(v, f"{kind}_ready_on"):
             setattr(v, f"{kind}_ready_on", _today())
     if v.status == "PLANNED" and user.role == Role.MARKETING:
         v.status = "IN_PROGRESS"
@@ -259,6 +283,8 @@ async def upload(video_id: int, kind: Kind, file: UploadFile = File(...),
     name = PurePosixPath((file.filename or "").replace("\\", "/")).name
     if PurePosixPath(name).suffix.lower() not in FILE_TYPES:
         raise HTTPException(422, "Upload a PDF, Word, PowerPoint, text or image file")
+    if kind == "thumbnail" and PurePosixPath(name).suffix.lower() not in IMAGE_TYPES:
+        raise HTTPException(422, "The thumbnail must be a PNG or JPG image")
     data = await file.read(MAX_FILE + 1)
     if len(data) > MAX_FILE:
         raise HTTPException(413, "That file is over 8 MB. Put it in Google Drive and paste the link instead.")
@@ -267,7 +293,7 @@ async def upload(video_id: int, kind: Kind, file: UploadFile = File(...),
         row = ContentFile(video_id=v.id, kind=kind)
         db.add(row)
     row.filename, row.size, row.data = name[-200:], len(data), data
-    if not getattr(v, f"{kind}_ready_on"):
+    if kind != "thumbnail" and not getattr(v, f"{kind}_ready_on"):
         setattr(v, f"{kind}_ready_on", _today())
     if v.status == "PLANNED" and user.role == Role.MARKETING:
         v.status = "IN_PROGRESS"
@@ -376,7 +402,6 @@ class PlanIn(BaseModel):
     targets: Targets
     per_video: float = Field(ge=0, le=100_000)
     full_bonus: float = Field(ge=0, le=1_000_000)
-    base_pay: float = Field(ge=0, le=1_000_000)
 
 
 @router.put("/plan/{user_id}")

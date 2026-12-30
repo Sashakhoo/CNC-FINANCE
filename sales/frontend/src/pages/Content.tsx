@@ -8,7 +8,7 @@ import { useT } from '../i18n';
 import { PageHeader } from '../components/common/Card';
 import { Modal } from '../components/common/Overlay';
 import { Bar, EmptyState, Skeleton } from '../components/common/Misc';
-import { NewVideoModal, TYPE_LABEL, VideoModal } from '../components/content/VideoModals';
+import { NewVideoModal, TYPE_LABEL, VideoModal, checklist } from '../components/content/VideoModals';
 import { fmtRM } from '../utils/format';
 import type { ContentMonthData, ContentTargets, ContentVideo } from '../types/content';
 
@@ -59,10 +59,10 @@ const TARGET_LABELS: [keyof ContentTargets, string][] = [
 function PlanModal({ data, onClose }: { data: ContentMonthData; onClose: () => void }) {
   const { t } = useT();
   const [targets, setTargets] = useState<Record<string, string>>(() => Object.fromEntries(TARGET_LABELS.map(([k]) => [k, String(data.targets[k])])));
-  const [pay, setPay] = useState({ per_video: String(data.per_video), full_bonus: String(data.full_bonus), base_pay: String(data.base_pay) });
+  const [pay, setPay] = useState({ per_video: String(data.per_video), full_bonus: String(data.full_bonus) });
   const save = useCrmMutation(() => api(`/content/plan/${data.creator.id}`, { method: 'PUT', body: {
     targets: Object.fromEntries(Object.entries(targets).map(([k, v]) => [k, Number(v) || 0])),
-    per_video: Number(pay.per_video) || 0, full_bonus: Number(pay.full_bonus) || 0, base_pay: Number(pay.base_pay) || 0,
+    per_video: Number(pay.per_video) || 0, full_bonus: Number(pay.full_bonus) || 0,
   } }), { success: t('Saved'), onSuccess: onClose });
   const field = (label: string, value: string, set: (v: string) => void) => (
     <label key={label} className="flex flex-col gap-1.5"><span className="label">{label}</span>
@@ -75,7 +75,6 @@ function PlanModal({ data, onClose }: { data: ContentMonthData; onClose: () => v
         <button type="button" className="btn-primary" disabled={save.isPending} onClick={() => save.mutate(undefined)}>{t('Save')}</button>
       </>}>
       <div className="grid sm:grid-cols-2 gap-3">
-        {field(t('Base pay (RM)'), pay.base_pay, (v) => setPay({ ...pay, base_pay: v }))}
         {field(t('Pay per approved video (RM)'), pay.per_video, (v) => setPay({ ...pay, per_video: v }))}
         {field(t('Bonus for reaching the video target (RM)'), pay.full_bonus, (v) => setPay({ ...pay, full_bonus: v }))}
         {TARGET_LABELS.map(([k, label]) => field(t(label), targets[k], (v) => setTargets({ ...targets, [k]: v })))}
@@ -111,7 +110,7 @@ export default function Content() {
   const d = q.data;
 
   const date = (v: string | null) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString(locale, { day: '2-digit', month: 'short' }) : '—');
-  const have = (v: ContentVideo, kind: 'script' | 'storyboard') => v.files[kind] || v[`${kind}_url`];
+  const have = (v: ContentVideo, kind: 'script' | 'storyboard') => checklist(v)[kind];
   const waiting = d.videos.filter((v) => v.status === 'SUBMITTED');
   const todo = d.videos.filter((v) => v.status !== 'APPROVED' && v.status !== 'SUBMITTED')
     .sort((a, b) => Number(b.status === 'REVISIONS') - Number(a.status === 'REVISIONS'));
@@ -141,12 +140,46 @@ export default function Content() {
         </>}
       </div>
 
-      <section className="card card-pad grid grid-cols-2 lg:grid-cols-4 gap-4" aria-label={t('Pay this month')}>
+      <section className="card card-pad grid grid-cols-2 lg:grid-cols-3 gap-4" aria-label={t('Pay this month')}>
         <div><div className="text-[13px] text-mute">{t('Total pay this month')}</div><div className="num text-[26px] font-medium">{fmtRM(d.total_pay)}</div></div>
-        <div><div className="text-[13px] text-mute">{t('Base pay')}</div><div className="num text-lg">{fmtRM(d.base_pay)}</div></div>
         <div><div className="text-[13px] text-mute">{t('Videos: {count} × {rate}', { count: d.videos_done, rate: fmtRM(d.per_video) })}</div><div className="num text-lg">{fmtRM(d.video_pay)}</div></div>
         <div><div className="text-[13px] text-mute">{t('Bonus for {count} videos', { count: d.videos_target })}</div><div className="num text-lg">{fmtRM(d.bonus)}</div>
           {!d.bonus && d.videos_target > d.videos_done && <div className="text-xs text-dim">{t('{left} more to get {amount}', { left: d.videos_target - d.videos_done, amount: fmtRM(d.full_bonus) })}</div>}</div>
+      </section>
+
+      {next.length > 0 && <section className="card card-pad">
+        <h2 className="font-display text-lg font-medium mb-2">{admin ? t('Waiting for your approval') : t('Do next')} <span className="text-mute text-sm">{next.length}</span></h2>
+        <ul>{next.map((v) => (
+          <li key={v.id} className="flex flex-wrap items-center gap-3 py-3 border-t border-line/70">
+            <div className="flex-1 min-w-[200px]"><div className="text-sm font-medium">{v.title}</div>
+              <div className="text-xs text-mute">{[t(v.status), v.due_date && t('Due {date}', { date: date(v.due_date) }), v.status === 'REVISIONS' && v.feedback].filter(Boolean).join(' · ')}</div></div>
+            <button type="button" className="btn-ghost h-8" onClick={() => setOpen(v.id)}>{admin ? t('Review') : t('Fill in and upload')}</button>
+          </li>))}</ul>
+      </section>}
+
+      <section className="card card-pad">
+        <h2 className="font-display text-lg font-medium mb-2">{t('Videos')}</h2>
+        <p className="text-sm text-mute mb-3">{d.videos.length
+          ? t('Open a video to fill in its script and storyboard and to upload files.')
+          : admin ? t('No videos yet. Send footage to create the first one. Its script and storyboard template opens inside it.')
+            : t('No videos yet. Add a video, then fill in its script and storyboard and upload your files.')}</p>
+        {!d.videos.length ? <button type="button" className="btn-primary" onClick={() => setDialog(admin ? 'footage' : 'video')}>{admin ? t('Send footage') : t('Add video')}</button> : (
+          <div className="overflow-x-auto">
+            <table className="tbl w-full border-separate border-spacing-0">
+              <thead><tr><th>{t('Video')}</th><th aria-label={t('Open')} /><th>{t('Type')}</th><th>{t('Due date')}</th><th>{t('Script')}</th><th>{t('Storyboard')}</th><th>{t('Status')}</th></tr></thead>
+              <tbody>{d.videos.map((v) => (
+                <tr key={v.id}>
+                  <td><button type="button" className="text-left font-medium underline-offset-2 hover:underline" onClick={() => setOpen(v.id)}>{v.title}</button></td>
+                  <td><button type="button" className="btn-ghost h-8 whitespace-nowrap" onClick={() => setOpen(v.id)}>{v.status === 'APPROVED' ? t('Open') : t('Fill in and upload')}</button></td>
+                  <td>{t(TYPE_LABEL[v.video_type])}</td>
+                  <td>{date(v.due_date)}</td>
+                  <td className={have(v, 'script') ? '' : 'text-dim'}>{have(v, 'script') ? t('Done') : t('Missing')}</td>
+                  <td className={have(v, 'storyboard') ? '' : 'text-dim'}>{have(v, 'storyboard') ? t('Done') : t('Missing')}</td>
+                  <td>{t(v.status)}</td>
+                </tr>))}</tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
@@ -163,36 +196,6 @@ export default function Content() {
         <Progress label={t('KPI score')} actual={d.score} target={100} />
       </div>
 
-      {next.length > 0 && <section className="card card-pad">
-        <h2 className="font-display text-lg font-medium mb-2">{admin ? t('Waiting for your approval') : t('Do next')} <span className="text-mute text-sm">{next.length}</span></h2>
-        <ul>{next.map((v) => (
-          <li key={v.id} className="flex flex-wrap items-center gap-3 py-3 border-t border-line/70">
-            <div className="flex-1 min-w-[200px]"><div className="text-sm font-medium">{v.title}</div>
-              <div className="text-xs text-mute">{[t(v.status), v.due_date && t('Due {date}', { date: date(v.due_date) }), v.status === 'REVISIONS' && v.feedback].filter(Boolean).join(' · ')}</div></div>
-            <button type="button" className="btn-ghost h-8" onClick={() => setOpen(v.id)}>{admin ? t('Review') : t('Open')}</button>
-          </li>))}</ul>
-      </section>}
-
-      <section className="card card-pad">
-        <h2 className="font-display text-lg font-medium mb-2">{t('Videos')}</h2>
-        {!d.videos.length ? <p className="text-sm text-mute">{t('No videos yet.')}</p> : (
-          <div className="overflow-x-auto">
-            <table className="tbl w-full border-separate border-spacing-0">
-              <thead><tr><th>{t('Video')}</th><th>{t('Type')}</th><th>{t('Due date')}</th><th>{t('Script')}</th><th>{t('Storyboard')}</th><th>{t('Status')}</th></tr></thead>
-              <tbody>{d.videos.map((v) => (
-                <tr key={v.id}>
-                  <td><button type="button" className="text-left font-medium underline-offset-2 hover:underline" onClick={() => setOpen(v.id)}>{v.title}</button></td>
-                  <td>{t(TYPE_LABEL[v.video_type])}</td>
-                  <td>{date(v.due_date)}</td>
-                  <td className={have(v, 'script') ? '' : 'text-dim'}>{have(v, 'script') ? t('Added') : t('Missing')}</td>
-                  <td className={have(v, 'storyboard') ? '' : 'text-dim'}>{have(v, 'storyboard') ? t('Added') : t('Missing')}</td>
-                  <td>{t(v.status)}</td>
-                </tr>))}</tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
       {d.reports.length > 0 && <section className="card card-pad">
         <h2 className="font-display text-lg font-medium mb-2">{t('Weekly reports')}</h2>
         <ul>{d.reports.map((r) => (
@@ -204,7 +207,7 @@ export default function Content() {
       </section>}
 
       {selected && <VideoModal key={selected.id} video={selected} admin={admin} onClose={() => setOpen(null)} />}
-      {(dialog === 'footage' || dialog === 'video') && <NewVideoModal footage={dialog === 'footage'} ownerId={d.creator.id} onClose={() => setDialog(null)} />}
+      {(dialog === 'footage' || dialog === 'video') && <NewVideoModal footage={dialog === 'footage'} ownerId={d.creator.id} onClose={() => setDialog(null)} onCreated={admin ? undefined : setOpen} />}
       {dialog === 'report' && <ReportModal data={d} onClose={() => setDialog(null)} />}
       {dialog === 'plan' && <PlanModal data={d} onClose={() => setDialog(null)} />}
     </div>

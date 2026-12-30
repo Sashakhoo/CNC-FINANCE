@@ -25,7 +25,7 @@ const STEPS: Step[] = [
 const MARKETING_STEPS: Step[] = [
   { title: 'Welcome to Content', body: 'This short guide shows how to hand in your videos and how your pay is counted.', path: '/content' },
   { title: 'Your work to do', body: 'Do next lists the videos that need you. Open one to see the footage and instructions.', target: '/content' },
-  { title: 'Hand in a video', body: 'Add your script and storyboard, paste the finished video link, then press Send for approval.' },
+  { title: 'Hand in a video', body: 'Open a video, fill in the script and storyboard, upload your files, add the finished video link, then press Send for approval.' },
   { title: 'Weekly report', body: 'Press Weekly report once a week to log your content ideas.' },
   { title: 'Your pay', body: 'Videos count once they are approved. The top card shows your pay for the month.' },
   { title: 'You’re ready', body: 'Open this guide again any time with the ? button at the top.', target: 'guide' },
