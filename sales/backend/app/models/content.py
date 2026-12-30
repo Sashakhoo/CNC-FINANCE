@@ -42,6 +42,14 @@ class ContentFile(IdMixin, TimestampMixin, Base):
     __table_args__ = (UniqueConstraint("video_id", "kind", name="uq_content_files_video_id"),)
 
 
+class ContentImage(IdMixin, TimestampMixin, Base):
+    """A picture on a storyboard scene. The scene in ContentVideo.pack points here with `image_id`."""
+    __tablename__ = "content_images"
+
+    video_id: Mapped[int] = mapped_column(ForeignKey("content_videos.id", ondelete="CASCADE"), index=True)
+    data: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+
+
 class ContentReport(IdMixin, TimestampMixin, Base):
     """One weekly report: the ideas planned that week are counted from here."""
     __tablename__ = "content_reports"

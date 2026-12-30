@@ -2,7 +2,7 @@ export type VideoType = 'NORMAL' | 'AI_STANDARD' | 'AI_PREMIUM';
 export type VideoStatus = 'PLANNED' | 'IN_PROGRESS' | 'SUBMITTED' | 'REVISIONS' | 'APPROVED';
 export type FileKind = 'script' | 'storyboard' | 'thumbnail';
 
-export interface Scene { visual: string; voice: string; seconds: number | null }
+export interface Scene { visual: string; voice: string; seconds: number | null; image_id?: number | null }
 export interface Pack { hook: string; points: string; cta: string; scenes: Scene[]; caption: string }
 
 export interface ContentVideo {
