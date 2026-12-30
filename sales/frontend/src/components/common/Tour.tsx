@@ -18,20 +18,32 @@ const STEPS: Step[] = [
   { title: '3. Meet and propose', body: 'Record each meeting under Activities. Enter the deal value on the company page, send the quotation and move to Proposal.', stages: ['MEETING', 'PROPOSAL'] },
   { title: '4. Close', body: 'Mark Won from the contact page, which raises the invoice in Finance. If they say no, mark Lost and note why.', stages: ['WON', 'LOST'] },
   { title: 'For managers', body: 'Team compares everyone, sets monthly targets and assigns leads.', target: '/team', path: '/team', adminOnly: true },
+  { title: 'Marketing content', body: 'Send footage, approve videos and close the month here.', target: '/content', path: '/content', adminOnly: true },
   { title: 'You’re ready', body: 'Open this guide again any time with the ? button at the top.', target: 'guide', path: '/my-day' },
 ];
 
-const seenKey = (userId: number) => `crm-guide-seen-${userId}`;
+const MARKETING_STEPS: Step[] = [
+  { title: 'Welcome to Content', body: 'This short guide shows how to hand in your videos and how your pay is counted.', path: '/content' },
+  { title: 'Your work to do', body: 'Do next lists the videos that need you. Open one to see the footage and instructions.', target: '/content' },
+  { title: 'Hand in a video', body: 'Add your script and storyboard, paste the finished video link, then press Send for approval.' },
+  { title: 'Weekly report', body: 'Press Weekly report once a week to log your content ideas.' },
+  { title: 'Your pay', body: 'Videos count once they are approved. The top card shows your pay for the month.' },
+  { title: 'You’re ready', body: 'Open this guide again any time with the ? button at the top.', target: 'guide' },
+];
+
+// v2: the guide gained the content screens, so everyone is shown it once more.
+const seenKey = (userId: number) => `crm-guide-seen-v2-${userId}`;
 const hasSeen = (userId: number) => { try { return localStorage.getItem(seenKey(userId)) === '1'; } catch { return true; } };
 const markSeen = (userId: number) => { try { localStorage.setItem(seenKey(userId), '1'); } catch { /* storage unavailable */ } };
 
 /** First-login walkthrough. Opens once per person on each browser, and again from the header's ? button. */
-export function Tour({ userId, isAdmin }: { userId: number; isAdmin: boolean }) {
+export function Tour({ userId, role }: { userId: number; role: 'ADMIN' | 'SALES' | 'MARKETING' }) {
   const open = useUi((s) => s.tourOpen);
   const setOpen = useUi((s) => s.setTour);
   useEffect(() => { if (!hasSeen(userId) && !useUi.getState().tourOpen) setOpen(true); }, [userId, setOpen]);
   const close = useCallback(() => { markSeen(userId); setOpen(false); }, [userId, setOpen]);
-  return open ? <TourSteps steps={STEPS.filter((s) => isAdmin || !s.adminOnly)} onClose={close} /> : null;
+  const steps = role === 'MARKETING' ? MARKETING_STEPS : STEPS.filter((s) => role === 'ADMIN' || !s.adminOnly);
+  return open ? <TourSteps steps={steps} onClose={close} /> : null;
 }
 
 function TourSteps({ steps, onClose }: { steps: Step[]; onClose: () => void }) {

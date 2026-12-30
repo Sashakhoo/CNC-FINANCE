@@ -27,7 +27,7 @@ export function AppLayout() {
         </main>
       </div>
       {confirm && <ConfirmDialog open title={confirm.title} message={confirm.message} confirmLabel={confirm.confirmLabel} danger={confirm.danger} onConfirm={confirm.onConfirm} onClose={closeConfirm} />}
-      {me?.can_edit && <Tour userId={me.id} isAdmin={me.role === 'ADMIN'} />}
+      {me && me.role !== 'VIEWER' && <Tour userId={me.id} role={me.role} />}
       <Toasts />
     </div>
   );

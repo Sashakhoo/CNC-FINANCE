@@ -30,6 +30,8 @@ export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
-    onSettled: () => { qc.clear(); qc.setQueryData(['me'], null); },
+    // Set "signed out" on the live query so the app switches to the login screen at once. Clearing the
+    // whole cache first would cut that screen off from the update, leaving it on the old page.
+    onSettled: () => { qc.setQueryData(['me'], null); qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' }); },
   });
 }
