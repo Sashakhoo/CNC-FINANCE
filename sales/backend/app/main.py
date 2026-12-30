@@ -4,7 +4,7 @@ import time
 from fastapi import FastAPI, Request
 from sqlalchemy import text
 
-from app.api import analytics, auth, companies, contacts, content, dataops, discovery, outreach, sales, workspace
+from app.api import analytics, auth, clock, companies, contacts, content, dataops, discovery, outreach, sales, workspace
 from app.core.config import get_settings
 from app.core.db import get_engine
 from app.core.logging import setup_logging
@@ -61,3 +61,4 @@ app.include_router(outreach.router)
 app.include_router(dataops.router)
 app.include_router(sales.router)
 app.include_router(content.router)
+app.include_router(clock.router)

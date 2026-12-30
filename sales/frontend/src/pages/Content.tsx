@@ -9,6 +9,7 @@ import { PageHeader } from '../components/common/Card';
 import { Modal } from '../components/common/Overlay';
 import { Bar, EmptyState, Skeleton } from '../components/common/Misc';
 import { NewVideoModal, TYPE_LABEL, VideoModal, checklist } from '../components/content/VideoModals';
+import { ClockCard } from '../components/content/Clock';
 import { fmtRM } from '../utils/format';
 import type { ContentMonthData, ContentTargets, ContentVideo } from '../types/content';
 
@@ -139,6 +140,8 @@ export default function Content() {
           <button type="button" className="btn-ghost" onClick={() => setDialog('report')}>{t('Weekly report')}</button>
         </>}
       </div>
+
+      <ClockCard key={userId} userId={userId!} admin={admin} month={month} />
 
       <section className="card card-pad grid grid-cols-2 lg:grid-cols-3 gap-4" aria-label={t('Pay this month')}>
         <div><div className="text-[13px] text-mute">{t('Total pay this month')}</div><div className="num text-[26px] font-medium">{fmtRM(d.total_pay)}</div></div>
