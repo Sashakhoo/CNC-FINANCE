@@ -3,22 +3,26 @@
 The KPI score follows the 2027 tracker. Video pay is a fixed amount per approved video, plus a bonus once
 the month's video target is reached. A video counts in the month it is approved, scripts and storyboards in
 the month they are first added."""
-from datetime import date, timedelta
+import re
+from datetime import date, datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import PurePosixPath
 from typing import Literal
 from urllib.parse import quote, urlsplit
 
+from docx.image.image import Image as DocxImage
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.sales import _today
 from app.core.auth import CurrentUser, require_admin, require_role
 from app.core.db import get_session
-from app.models import ContentFile, ContentMonth, ContentPlan, ContentReport, ContentVideo, User
+from app.models import ContentFile, ContentImage, ContentMonth, ContentPlan, ContentReport, ContentVideo, User
 from app.models.base import Role
 from app.services.audit import audit
+from app.services.storyboard_doc import build
 
 router = APIRouter(prefix="/api/content", tags=["content"])
 require_content = require_role(Role.ADMIN, Role.MARKETING)
@@ -27,6 +31,8 @@ MAX_FILE = 8 * 1024 * 1024
 FILE_TYPES = {".pdf", ".doc", ".docx", ".ppt", ".pptx", ".txt", ".png", ".jpg", ".jpeg"}
 Kind = Literal["script", "storyboard", "thumbnail"]
 IMAGE_TYPES = {".png", ".jpg", ".jpeg"}
+MAX_IMAGE = 2 * 1024 * 1024  # the page shrinks pictures before sending them
+MAX_IMAGES = 200
 MIN_SCENES = 3  # a filled-in storyboard counts once it has this many scenes
 VideoType = Literal["NORMAL", "AI_STANDARD", "AI_PREMIUM"]
 
@@ -220,6 +226,7 @@ class Scene(BaseModel):
     visual: str = Field(default="", max_length=500)  # what is on screen
     voice: str = Field(default="", max_length=1000)  # voiceover or on-screen text
     seconds: int | None = Field(default=None, ge=0, le=3600)
+    image_id: int | None = None
 
 
 class Pack(BaseModel):
@@ -231,10 +238,21 @@ class Pack(BaseModel):
     caption: str = Field(default="", max_length=3000)
 
 
+async def _keep_images(db: AsyncSession, video_id: int, pack: dict) -> None:
+    """Scenes may only point at this video's own pictures. Ones left unused for a day are removed."""
+    used = {s["image_id"] for s in pack.get("scenes", []) if s.get("image_id")}
+    own = set((await db.execute(select(ContentImage.id).where(ContentImage.video_id == video_id))).scalars())
+    if used - own:
+        raise HTTPException(422, "One of the pictures is missing. Add it again.")
+    await db.execute(delete(ContentImage).where(
+        ContentImage.video_id == video_id, ContentImage.id.not_in(used),
+        ContentImage.created_at < datetime.now(timezone.utc) - timedelta(days=1)))
+
+
 def _filled(pack: dict, kind: str) -> bool:
     if kind == "script":
         return all(pack.get(k, "").strip() for k in ("hook", "points", "cta"))
-    return sum(bool(s["visual"].strip()) for s in pack.get("scenes", [])) >= MIN_SCENES
+    return sum(bool(s.get("visual", "").strip()) for s in pack.get("scenes", [])) >= MIN_SCENES
 
 
 class VideoPatch(BaseModel):
@@ -261,6 +279,8 @@ async def edit_video(video_id: int, body: VideoPatch, user: CurrentUser = Depend
         # The brief and the deadline are the director's once the video is created.
         for key in ("footage_url", "note", "due_date"):
             data.pop(key, None)
+    if data.get("pack"):
+        await _keep_images(db, v.id, data["pack"])
     for key, value in data.items():
         if value is None and key in ("title", "video_type"):
             continue
@@ -312,6 +332,53 @@ async def download(video_id: int, kind: Kind, user: CurrentUser = Depends(requir
     # Always a download, never rendered in our own origin.
     return Response(row.data, media_type="application/octet-stream",
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(row.filename)}"})
+
+
+@router.post("/videos/{video_id}/images")
+async def add_image(video_id: int, file: UploadFile = File(...), user: CurrentUser = Depends(require_content),
+                    db: AsyncSession = Depends(get_session)):
+    """One storyboard picture. It shows on a scene once the page saves its id there."""
+    v = await _video(db, user, video_id)
+    _editable(v)
+    data = await file.read(MAX_IMAGE + 1)
+    if len(data) > MAX_IMAGE:
+        raise HTTPException(413, "That picture is too large")
+    try:
+        if not data.startswith(b"\xff\xd8\xff"):
+            raise ValueError
+        DocxImage.from_file(BytesIO(data))  # must also open in the exported Word file
+    except Exception:
+        raise HTTPException(422, "That picture can't be used. Try a PNG or JPG.")
+    if (await db.scalar(select(func.count()).where(ContentImage.video_id == v.id))) >= MAX_IMAGES:
+        raise HTTPException(409, "This video has too many pictures")
+    row = ContentImage(video_id=v.id, data=data)
+    db.add(row)
+    await db.commit()
+    return {"id": row.id}
+
+
+@router.get("/videos/{video_id}/images/{image_id}")
+async def get_image(video_id: int, image_id: int, user: CurrentUser = Depends(require_content),
+                    db: AsyncSession = Depends(get_session)):
+    v = await _video(db, user, video_id)
+    data = await db.scalar(select(ContentImage.data).where(ContentImage.video_id == v.id, ContentImage.id == image_id))
+    if data is None:
+        raise HTTPException(404, "Picture not found")
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/videos/{video_id}/export")
+async def export(video_id: int, user: CurrentUser = Depends(require_content), db: AsyncSession = Depends(get_session)):
+    """The script and storyboard in the standard Word template."""
+    v = await _video(db, user, video_id)
+    creator = await db.get(User, v.owner_id)
+    ids = [s["image_id"] for s in (v.pack or {}).get("scenes", []) if s.get("image_id")]
+    images = {i: d for i, d in (await db.execute(select(ContentImage.id, ContentImage.data).where(
+        ContentImage.video_id == v.id, ContentImage.id.in_(ids)))).all()}
+    name = re.sub(r"[^\w.-]+", " ", v.title).strip(" .") or "video"
+    return Response(build(v, creator.finance_username, images),
+                    media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name + ' storyboard.docx')}"})
 
 
 @router.post("/videos/{video_id}/submit")
