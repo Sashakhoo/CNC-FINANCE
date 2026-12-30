@@ -27,13 +27,14 @@ class ContentVideo(IdMixin, TimestampMixin, Base):
     approved_on: Mapped[date | None] = mapped_column(Date)
     sent_back: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     feedback: Mapped[str | None] = mapped_column(Text)
+    pack: Mapped[dict | None] = mapped_column(JSONVariant)  # the filled-in script, storyboard and caption
 
 
 class ContentFile(IdMixin, TimestampMixin, Base):
     __tablename__ = "content_files"
 
     video_id: Mapped[int] = mapped_column(ForeignKey("content_videos.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(20))  # script, storyboard
+    kind: Mapped[str] = mapped_column(String(20))  # script, storyboard, thumbnail
     filename: Mapped[str] = mapped_column(String(200))
     size: Mapped[int] = mapped_column(Integer)
     data: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
@@ -55,7 +56,7 @@ class ContentReport(IdMixin, TimestampMixin, Base):
 
 
 class ContentPlan(IdMixin, TimestampMixin, Base):
-    """Targets, bonus tiers and base pay for one creator. Its own table so pay never shows in CRM settings."""
+    """Targets and video pay for one creator. Its own table so pay never shows in CRM settings."""
     __tablename__ = "content_plans"
 
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)

@@ -4,22 +4,39 @@ import { useCrmMutation } from '../../hooks/useCrm';
 import { useUi } from '../../store/useUi';
 import { useT } from '../../i18n';
 import { Modal } from '../common/Overlay';
-import type { ContentVideo, FileKind, VideoType } from '../../types/content';
+import type { ContentVideo, FileKind, Pack, Scene, VideoType } from '../../types/content';
 
 export const TYPE_LABEL: Record<VideoType, string> = { NORMAL: 'Normal editing', AI_STANDARD: 'AI standard', AI_PREMIUM: 'AI premium' };
+
+const MIN_SCENES = 3; // same rule as the server
+const BLANK_SCENE: Scene = { visual: '', voice: '', seconds: null };
+const startPack = (p: Pack | null): Pack => p ?? { hook: '', points: '', cta: '', caption: '', scenes: [BLANK_SCENE, BLANK_SCENE, BLANK_SCENE] };
+
+/** Which parts of the standard template a video has. */
+export function checklist(v: Pick<ContentVideo, 'pack' | 'files' | 'script_url' | 'storyboard_url' | 'video_url'>) {
+  const p = startPack(v.pack);
+  return {
+    script: !!(v.files.script || v.script_url || (p.hook.trim() && p.points.trim() && p.cta.trim())),
+    storyboard: !!(v.files.storyboard || v.storyboard_url || p.scenes.filter((s) => s.visual.trim()).length >= MIN_SCENES),
+    caption: !!p.caption.trim(),
+    thumbnail: !!v.files.thumbnail,
+    video: !!v.video_url,
+  };
+}
+const CHECK_LABEL = { script: 'Script', storyboard: 'Storyboard', caption: 'Caption', thumbnail: 'Thumbnail', video: 'Finished video' };
 
 const isLink = (v: string) => !v.trim() || /^https?:\/\/[^\s/]+/i.test(v.trim());
 
 /** New video. With `footage` the director is sending a recording to be edited. */
-export function NewVideoModal({ footage, ownerId, onClose }: { footage: boolean; ownerId: number; onClose: () => void }) {
+export function NewVideoModal({ footage, ownerId, onClose, onCreated }: { footage: boolean; ownerId: number; onClose: () => void; onCreated?: (id: number) => void }) {
   const { t } = useT();
   const toast = useUi((s) => s.toast);
   const [f, setF] = useState({ title: '', video_type: 'NORMAL' as VideoType, due_date: '', footage_url: '', note: '' });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const save = useCrmMutation(() => api('/content/videos', { body: {
+  const save = useCrmMutation(() => api<{ id: number }>('/content/videos', { body: {
     title: f.title.trim(), video_type: f.video_type, owner_id: ownerId, due_date: f.due_date || null,
     footage_url: footage ? f.footage_url.trim() || null : null, note: footage ? f.note.trim() || null : null,
-  } }), { success: footage ? t('Footage sent') : t('Video added'), onSuccess: onClose });
+  } }), { success: footage ? t('Footage sent') : t('Video added'), onSuccess: (r) => { onClose(); onCreated?.(r.id); } });
   const submit = () => {
     if (!f.title.trim()) return toast(t('Give the video a title'), 'warn');
     if (footage && (!f.footage_url.trim() || !isLink(f.footage_url))) return toast(t('Paste a full link starting with https://'), 'warn');
@@ -61,11 +78,18 @@ export function VideoModal({ video, admin, onClose }: { video: ContentVideo; adm
   const locked = video.status === 'APPROVED';
   const [links, setLinks] = useState({ script_url: video.script_url ?? '', storyboard_url: video.storyboard_url ?? '', video_url: video.video_url ?? '' });
   const [comment, setComment] = useState('');
+  const [pack, setPack] = useState(() => startPack(video.pack));
   const path = `/content/videos/${video.id}`;
 
-  const changed = () => Object.fromEntries(Object.entries(links)
-    .filter(([k, v]) => v.trim() !== (video[k as keyof typeof links] ?? ''))
-    .map(([k, v]) => [k, v.trim() || null]));
+  const changed = () => {
+    const body: Record<string, unknown> = Object.fromEntries(Object.entries(links)
+      .filter(([k, v]) => v.trim() !== (video[k as keyof typeof links] ?? ''))
+      .map(([k, v]) => [k, v.trim() || null]));
+    if (JSON.stringify(pack) !== JSON.stringify(startPack(video.pack))) body.pack = pack;
+    return body;
+  };
+  const done = checklist({ ...video, ...links, pack });
+  const setScene = (i: number, patch: Partial<Scene>) => setPack({ ...pack, scenes: pack.scenes.map((s, n) => (n === i ? { ...s, ...patch } : s)) });
   const valid = () => Object.values(links).every(isLink) || (toast(t('Paste a full link starting with https://'), 'warn'), false);
   const saveLinks = async () => { const body = changed(); if (Object.keys(body).length) await api(path, { method: 'PATCH', body }); };
 
@@ -88,18 +112,32 @@ export function VideoModal({ video, admin, onClose }: { video: ContentVideo; adm
       {video[key] && <ExternalLink href={video[key]!}>{t('Open link')}</ExternalLink>}
     </div>
   );
-  const fileRow = (kind: FileKind, label: string) => (
-    <div className="flex flex-col gap-2 border-t border-line/70 pt-3">
-      {linkInput(`${kind}_url`, label)}
+  const fileInput = (kind: FileKind, label: string) => (
+    <div className="flex flex-col gap-1.5">
+      <span className="label">{label}</span>
       {video.files[kind] && <a className="underline text-sm break-all" href={`/api${path}/files/${kind}`} download>{video.files[kind]}</a>}
-      {!locked && <label className="flex flex-col gap-1 text-xs text-mute">{t('Or upload a file (up to 8 MB)')}
-        <input type="file" className="text-sm" accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.png,.jpg,.jpeg" disabled={upload.isPending}
-          onChange={(e) => { const file = e.target.files?.[0]; if (file) upload.mutate({ kind, file }); e.target.value = ''; }} /></label>}
+      {!locked && <input type="file" className="text-sm" aria-label={label} disabled={upload.isPending}
+        accept={kind === 'thumbnail' ? '.png,.jpg,.jpeg' : '.pdf,.doc,.docx,.ppt,.pptx,.txt,.png,.jpg,.jpeg'}
+        onChange={(e) => { const file = e.target.files?.[0]; if (file) upload.mutate({ kind, file }); e.target.value = ''; }} />}
+    </div>
+  );
+  const textField = (key: 'hook' | 'points' | 'cta' | 'caption', label: string, hint: string, max: number, tall = false) => (
+    <label className="flex flex-col gap-1.5"><span className="label">{label}</span>
+      {tall
+        ? <textarea className="input h-24 py-2" value={pack[key]} maxLength={max} readOnly={locked} placeholder={hint} onChange={(e) => setPack({ ...pack, [key]: e.target.value })} />
+        : <input className="input" value={pack[key]} maxLength={max} readOnly={locked} placeholder={hint} onChange={(e) => setPack({ ...pack, [key]: e.target.value })} />}
+    </label>
+  );
+  const heading = (n: number, label: string) => <h3 className="font-display text-base font-medium">{n}. {label}</h3>;
+  const attach = (kind: 'script' | 'storyboard') => (
+    <div className="rounded-xl bg-s2 border border-line p-3 grid sm:grid-cols-2 gap-3">
+      {fileInput(kind, kind === 'script' ? t('Upload your script (up to 8 MB)') : t('Upload your storyboard (up to 8 MB)'))}
+      {linkInput(`${kind}_url`, t('Or paste a link'))}
     </div>
   );
 
   return (
-    <Modal open onClose={onClose} title={video.title} subtitle={`${t(TYPE_LABEL[video.video_type])} · ${t(video.status)}`}
+    <Modal open onClose={onClose} size="lg" title={video.title} subtitle={`${t(TYPE_LABEL[video.video_type])} · ${t(video.status)}`}
       footer={<>
         {admin && <button type="button" className="btn-ghost mr-auto" onClick={() => ask({ title: t('Delete this video?'), message: t('Its script and storyboard files are deleted too. This cannot be undone.'), confirmLabel: t('Delete'), danger: true, onConfirm: () => remove.mutate(undefined) })}>{t('Delete')}</button>}
         {!locked && <button type="button" className="btn-ghost" disabled={save.isPending} onClick={() => valid() && save.mutate(undefined)}>{t('Save')}</button>}
@@ -112,9 +150,39 @@ export function VideoModal({ video, admin, onClose }: { video: ContentVideo; adm
           {video.note && <p className="whitespace-pre-wrap">{video.note}</p>}
         </div>}
         {video.feedback && <p className="text-sm whitespace-pre-wrap"><span className="label">{t('Comment')}</span><br />{video.feedback}</p>}
-        {fileRow('script', t('Script or brief'))}
-        {fileRow('storyboard', t('Storyboard'))}
-        <div className="border-t border-line/70 pt-3">{linkInput('video_url', t('Finished video'))}</div>
+        <ul className="flex flex-wrap gap-2 text-xs" aria-label={t('What is done')}>
+          {(Object.keys(CHECK_LABEL) as (keyof typeof CHECK_LABEL)[]).map((k) => (
+            <li key={k} className={`rounded-full border border-line px-2.5 py-1 ${done[k] ? 'bg-s2 font-medium' : 'text-dim'}`}>{done[k] ? '✓' : '○'} {t(CHECK_LABEL[k])}</li>))}
+        </ul>
+        <section className="border-t border-line/70 pt-3 space-y-3">
+          {heading(1, t('Script'))}
+          {textField('hook', t('Hook (first 3 seconds)'), t('The line that stops people scrolling'), 500)}
+          {textField('points', t('Main points'), t('What the video says, one point per line'), 5000, true)}
+          {textField('cta', t('Call to action'), t('What the viewer should do next'), 500)}
+          {attach('script')}
+        </section>
+        <section className="border-t border-line/70 pt-3 space-y-3">
+          {heading(2, t('Storyboard'))}
+          <p className="text-xs text-dim">{t('One row per scene. It counts once {count} scenes are filled in.', { count: MIN_SCENES })}</p>
+          {pack.scenes.map((s, i) => (
+            <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_7rem_auto] gap-2 items-start">
+              <textarea className="input h-16 py-2 col-span-2 sm:col-span-1" aria-label={t('Scene {n}: what is on screen', { n: i + 1 })} placeholder={t('Scene {n}: what is on screen', { n: i + 1 })} value={s.visual} maxLength={500} readOnly={locked} onChange={(e) => setScene(i, { visual: e.target.value })} />
+              <textarea className="input h-16 py-2 col-span-2 sm:col-span-1" aria-label={t('Voiceover or text')} placeholder={t('Voiceover or text')} value={s.voice} maxLength={1000} readOnly={locked} onChange={(e) => setScene(i, { voice: e.target.value })} />
+              <input className="input" type="number" min={0} max={3600} aria-label={t('Seconds')} placeholder={t('Seconds')} value={s.seconds ?? ''} readOnly={locked} onChange={(e) => setScene(i, { seconds: e.target.value ? Math.min(3600, Math.max(0, Math.round(Number(e.target.value)))) : null })} />
+              {!locked && <button type="button" className="btn-ghost h-8" aria-label={t('Remove scene {n}', { n: i + 1 })} onClick={() => setPack({ ...pack, scenes: pack.scenes.filter((_, n) => n !== i) })}>✕</button>}
+            </div>))}
+          {!locked && pack.scenes.length < 60 && <button type="button" className="btn-ghost h-8" onClick={() => setPack({ ...pack, scenes: [...pack.scenes, BLANK_SCENE] })}>{t('Add scene')}</button>}
+          {attach('storyboard')}
+        </section>
+        <section className="border-t border-line/70 pt-3 space-y-3">
+          {heading(3, t('Posting'))}
+          {textField('caption', t('Caption and hashtags'), t('The text posted with the video'), 3000, true)}
+          {fileInput('thumbnail', t('Thumbnail image'))}
+        </section>
+        <section className="border-t border-line/70 pt-3 space-y-3">
+          {heading(4, t('Finished video'))}
+          {linkInput('video_url', t('Link to the finished video'))}
+        </section>
         {admin && video.status === 'SUBMITTED' && <div className="border-t border-line/70 pt-3 space-y-2">
           <label className="flex flex-col gap-1.5"><span className="label">{t('Comment (needed to send back)')}</span>
             <textarea className="input h-20 py-2" value={comment} maxLength={2000} onChange={(e) => setComment(e.target.value)} /></label>

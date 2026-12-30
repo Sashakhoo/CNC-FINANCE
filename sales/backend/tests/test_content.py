@@ -25,7 +25,7 @@ def test_pay_per_video_plus_full_bonus():
         return pay_for({"normal": n, "ai_standard": 0, "ai_premium": 0}, DEFAULT_PLAN)
 
     assert (pay(19)["video_pay"], pay(19)["bonus"]) == (1330, 0)
-    assert (pay(20)["video_pay"], pay(20)["bonus"], pay(20)["total_pay"]) == (1400, 200, 3300)
+    assert (pay(20)["video_pay"], pay(20)["bonus"], pay(20)["total_pay"]) == (1400, 200, 1600)
 
 
 async def test_footage_to_approval(client, finance, db):
@@ -59,16 +59,16 @@ async def test_footage_to_approval(client, finance, db):
     assert ok.status_code == 200, ok.text
     view = (await client.get("/api/content/month", params={"user_id": rep})).json()
     assert view["stats"]["normal"] == 1 and view["stats"]["storyboards"] == 1 and view["stats"]["first_pass"] == 100
-    assert (view["video_pay"], view["bonus"], view["total_pay"]) == (70, 0, 1770)
+    assert (view["video_pay"], view["bonus"], view["total_pay"]) == (70, 0, 70)
     assert view["videos"][0]["note"] == "Cut to 60s" and view["videos"][0]["files"]["storyboard"] == "board.pdf"
     assert (await client.patch(f"/api/content/videos/{vid}", json={"title": "Other"})).status_code == 409
 
     url = f"/api/content/months/{rep}/{view['month']}"
     assert (await client.put(url, json={"closed": True})).status_code == 200
-    plan = {**DEFAULT_PLAN, "base_pay": 9999}
+    plan = {**DEFAULT_PLAN, "per_video": 9999}
     assert (await client.put(f"/api/content/plan/{rep}", json=plan)).status_code == 200
     closed = (await client.get("/api/content/month", params={"user_id": rep})).json()
-    assert closed["closed"] and closed["base_pay"] == 1700  # a closed month keeps its figures
+    assert closed["closed"] and closed["per_video"] == 70  # a closed month keeps its figures
 
 
 async def test_sales_cannot_see_content(client, finance, db):
@@ -83,3 +83,28 @@ async def test_finance_marketing_role_needs_no_setup(client, finance, db):
     assert me["role"] == "MARKETING" and not me["can_edit"]
     assert (await client.get("/api/content/month")).status_code == 200
     assert (await client.get("/api/companies")).status_code == 403
+
+
+async def test_template_counts_once_filled(client, finance, db):
+    rep = await _creator(client, finance)
+    await _login(client, finance, "sabrina", "admin")
+    vid = (await client.post("/api/content/videos", json={"title": "Own idea", "video_type": "NORMAL"})).json()["id"]
+    path = f"/api/content/videos/{vid}"
+
+    async def stats():
+        s = (await client.get("/api/content/month")).json()["stats"]
+        return s["scripts"], s["storyboards"]
+
+    scene = {"visual": "Teacher at the board", "voice": "Hi", "seconds": 5}
+    half = {"hook": "Can your child code?", "scenes": [scene, scene]}
+    assert (await client.patch(path, json={"pack": half})).status_code == 200
+    assert await stats() == (0, 0)  # unfinished template
+    full = {**half, "points": "Three projects", "cta": "Book a trial", "scenes": [scene] * 3, "caption": "#coding"}
+    assert (await client.patch(path, json={"pack": full})).status_code == 200
+    assert await stats() == (1, 1)
+    saved = (await client.get("/api/content/month")).json()["videos"][0]
+    assert saved["pack"] == full
+    pdf = {"file": ("t.pdf", b"%PDF-1.4", "application/pdf")}
+    assert (await client.post(f"{path}/files/thumbnail", files=pdf)).status_code == 422
+    png = {"file": ("t.png", b"png", "image/png")}
+    assert (await client.post(f"{path}/files/thumbnail", files=png)).status_code == 200
